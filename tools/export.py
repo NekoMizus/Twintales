@@ -19,11 +19,11 @@ MOVING_WHIPS = ("tail_whip_walk", "tail_whip_run")
 COAT = ("coat_struggle", "coat_release")
 LOOPS = dict(idle=60, walk=24, run=16, fall=24, crouch=48, crawl=20, flight=24,
              **dict.fromkeys(TURNS, 12))
-PERIOD = dict(LOOPS, coat_struggle=42, coat_release=42,
+PERIOD = dict(LOOPS, kitsunebi=12, coat_struggle=42, coat_release=42,
               idle_fidget=54, skid=26, jump=12, land=18, hurt=23, celebrate=48,
               ground_pound=16, ground_pound_land=18, tail_whip=20, dive=18, roll=22, air_kick=16,
               crouch_down=9, somersault=42, somersault_land=20, **dict.fromkeys(SWEEPS + MOVING_WHIPS, 20))
-FULL_CLEARANCE = {"dive", "roll", "crouch_down", "crouch", "somersault", "somersault_land", "air_kick",
+FULL_CLEARANCE = {"kitsunebi", "dive", "roll", "crouch_down", "crouch", "somersault", "somersault_land", "air_kick",
                   "flight", "crawl", *SWEEPS, *MOVING_WHIPS, *TURNS, *COAT}
 BRUSH_CLEARANCE = FULL_CLEARANCE | {"tail_whip"}
 Y_UP = Matrix.Rotation(-1.5707963267948966, 4, 'X')
@@ -66,7 +66,7 @@ def check_clearance(name, ticks):
             check(all(abs(v.z) < 0.002 for v in points[148:155]), f"Pivot lifted at {label}")
         elif name == "tail_sweep_walk":
             check(bottom < 0.002, f"Lost walking support at {label}")
-        elif name in ("crouch_down", "crouch", "somersault_land", *TURNS, *COAT):
+        elif name in ("crouch_down", "crouch", "somersault_land", "kitsunebi", *TURNS, *COAT):
             half_cycle = ticks * 8 // 2
             for side, start in enumerate((105, 148)):
                 phase = i - half_cycle * side
@@ -164,6 +164,8 @@ def probes():
         samples = {0, ticks//2, ticks}
         if name in COAT:
             samples.update((3, 5, 6, 15, 18, 23, 28, 30, 34))
+        elif name == "kitsunebi":
+            samples.update((2, 4, 4.5, 8, 10))  # Draw, elbow, release, hold and recover
         elif name in TURNS:
             samples.update((1, 3, 5, 7, 9, 11))  # Push, pass and catch on each side
         elif name == "crawl":
@@ -191,7 +193,7 @@ def probes():
         elif name == "roll":
             samples.update((3, 5, 12))  # Tuck, inversion, plant
         for tick in sorted(samples):
-            SCENE.frame_set(tick+1)
+            SCENE.frame_set(int(tick)+1, subframe=tick%1)
             poses[str(tick)] = {
                 b.name: [round(x, 7) for row in (Y_UP @ b.matrix)[:3] for x in row]
                 for b in RIG.pose.bones if b.bone.use_deform

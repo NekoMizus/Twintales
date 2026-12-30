@@ -71,6 +71,9 @@ def bristle(name, tick):
 
 
 def fan(name, t, period, poses, side, sign):
+    if name == "kitsunebi":
+        # Keep the idle fan under the short upper-body command.
+        name, t, period = "idle", 0, pip.PERIOD["idle"]
     left, right = poses["L"], poses["R"]
     if name == "flight":
         # Rotate a whole blade around the moving hub in the original tilted plane.

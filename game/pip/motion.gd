@@ -17,6 +17,8 @@ var blend := 1.0
 var _source_time := 0.0
 var _fade := 0.0
 var _lag := 0.0
+var _hips_track: int
+var _point_tracks: Dictionary[int, int] = {}
 
 func _ready() -> void:
 	if get_parent().tail_count == 1:
@@ -94,6 +96,37 @@ func _sample(time: float) -> void:
 	advance(0.0)
 	# The incoming pose owns all nine channels from its first tick.
 	face.sample(MOVING_ATTACKS.get(clip, clip), seconds)
+
+# The command owns only the upper body. Keep the current gait, planted
+# shoes, brush motion and attack clocks advancing underneath it.
+func point(time: float, expression: bool) -> void:
+	var action := get_animation(&"kitsunebi")
+	var spine := skeleton.find_bone("Spine")
+	var hips := skeleton.get_bone_parent(spine)
+	if _point_tracks.is_empty():
+		for track in action.get_track_count():
+			if action.track_get_type(track) != Animation.TYPE_ROTATION_3D:
+				continue
+			var bone := skeleton.find_bone(action.track_get_path(track).get_subname(0))
+			if bone == hips:
+				_hips_track = track
+			var parent := bone
+			while parent >= 0 and parent != spine:
+				parent = skeleton.get_bone_parent(parent)
+			if parent == spine:
+				_point_tracks[bone] = track
+	var amount := smoothstep(0.0, 0.06, time) * (1.0 - smoothstep(0.27, 0.40, time))
+	for bone in _point_tracks:
+		var rotation := action.rotation_track_interpolate(_point_tracks[bone], time)
+		if bone == spine:
+			# Transfer the authored hip twist into the spine so a stride
+			# can't swing the arm off line. Leave the pelvis on its step.
+			var twist := action.rotation_track_interpolate(_hips_track, time)
+			rotation = skeleton.get_bone_pose_rotation(hips).inverse() * twist * rotation
+		var base := skeleton.get_bone_pose_rotation(bone)
+		skeleton.set_bone_pose_rotation(bone, base.slerp(rotation, amount))
+	if expression:
+		face.sample(&"kitsunebi", time)
 
 func _drag_tails() -> void:
 	# Only deflect the animated chains. The body has already applied the yaw.

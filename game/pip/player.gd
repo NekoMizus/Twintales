@@ -5,6 +5,10 @@ signal attack_hit(target: CollisionObject3D, attack: StringName, damage: int)
 signal tail_whip_hit(target: CollisionObject3D)
 signal aerial_attack_requested
 
+const Kitsunebi = preload("res://pip/kitsunebi.gd")
+const FLAME = preload("res://pip/Kitsunebi.tscn")
+# Frame 5.5 of the 30 fps action, sampled at 60 Hz.
+const RELEASE := 4.5 / 30.0
 const GLANCE_DELAY := 4.0
 const JUMP_BUFFER := 0.10
 const KNOCKBACK_SPEED := 4.0
@@ -61,8 +65,17 @@ const KICK_HIT_END := 9.0 / 30.0
 @export var read_input := true
 
 @export_group("Coat")
-## Hold C-Left or Triangle to change coats once Pip has at least three tails.
+## Hold T, C-Left or Triangle to change coats once Pip has at least three tails.
 @export_range(0.05, 5.0, 0.05, "or_greater", "suffix:s") var transform_hold_duration := 1.0
+## Gameplay seconds after the coat switches, excluding the entry windup.
+@export_range(0.05, 120.0, 0.05, "or_greater", "suffix:s") var black_form_duration := 60.0
+
+@export_group("Kitsunebi", "kitsunebi_")
+@export_range(0, 100, 1, "or_greater") var kitsunebi_damage := 1
+@export_range(0.1, 30.0, 0.1, "or_greater", "suffix:m") var kitsunebi_range := 9.0
+@export_range(0.1, 30.0, 0.1, "or_greater", "suffix:m/s") var kitsunebi_speed := 6.0
+@export_range(1.0, 1440.0, 1.0, "or_greater", "suffix:°/s") var kitsunebi_turn_rate := 320.0
+@export_range(0.05, 10.0, 0.05, "or_greater", "suffix:s") var kitsunebi_lifetime := 2.5
 
 @export_group("Tail Flight")
 ## Powered time after the jump apex. Set to zero to disable flight.
@@ -109,6 +122,11 @@ var _recoil := 0.0
 var _invulnerable_left := 0.0
 var _spotted := false
 var _coat_elapsed := 0.0
+var _black_left := 0.0
+var _cast_time := 0.0
+var _cast_target: Kitsunebi.Target
+var _cast_from := 0.0
+var _cast_yaw := 0.0
 var _airborne := false
 var _jump_spent := false
 var _kick_spent := false
@@ -179,6 +197,11 @@ func reset_at(point: Vector3, yaw := 0.0) -> void:
 	_hit.clear()
 	_trails.clear()
 	_coat_elapsed = 0.0
+	_cast_time = 0.0
+	_cast_target = null
+	for child in get_children():
+		if child is Kitsunebi:
+			child.queue_free()
 	reaction.reset()
 	motion.face.set_spotted(_spotted)
 	# Restarting particles emits immediately, so defer it until the next action.
@@ -194,8 +217,9 @@ func _physics_process(dt: float) -> void:
 	_update_shoulder_view()
 	if read_input:
 		_move(dt)
-	# Gameplay, attack sockets and trails always see the original pose.
+	# Resolve expiry before testing this tick's release.
 	_update_coat(dt)
+	_update_kitsunebi(dt)
 	# The shoes keep the skid pose long after they stop sliding.
 	var sliding: bool = read_input and motion.clip == &"skid" and _braking and speed > 0.04
 	for puff in _skid_dust:
@@ -206,8 +230,15 @@ func _physics_process(dt: float) -> void:
 			puff.emitting = sliding
 
 func _update_coat(dt: float) -> void:
-	if not read_input or tail_count < 3:
+	if _spotted:
+		_black_left -= dt
+		if _black_left < 1e-9:
+			_black_left = 0.0
+	# On timeout, finish any return already in progress, even if released.
+	var expired := _spotted and _black_left == 0.0
+	if (not read_input and not expired) or tail_count < 3:
 		if tail_count < 3 and _spotted:
+			_black_left = 0.0
 			_spotted = false
 			motion.face.set_spotted(false)
 		if reaction.active:
@@ -216,14 +247,17 @@ func _update_coat(dt: float) -> void:
 			motion.face.set_spotted(_spotted)
 			_coat_elapsed = 0.0
 		return
-	if not Input.is_action_pressed(&"transform_coat"):
+	if not expired and not Input.is_action_pressed(&"transform_coat"):
 		if _coat_elapsed > 0.0:
 			reaction.cancel(_coat_elapsed, transform_hold_duration)
 			_coat_elapsed = 0.0
 			motion.face.set_spotted(_spotted)
 		reaction.recover(dt)
 		return
-	if Input.is_action_just_pressed(&"transform_coat"):
+	if expired:
+		if _coat_elapsed == 0.0:
+			reaction.begin(true)
+	elif Input.is_action_just_pressed(&"transform_coat"):
 		_coat_elapsed = 0.0
 		reaction.begin(_spotted)
 	elif _coat_elapsed == 0.0:
@@ -235,9 +269,46 @@ func _update_coat(dt: float) -> void:
 	reaction.hold(minf(progress, 1.0))
 	if progress >= 1.0:
 		_spotted = not _spotted
+		_black_left = black_form_duration if _spotted else 0.0
 		_coat_elapsed = 0.0
 	var blink := (progress >= 0.1 and progress < 0.2) or (progress >= 0.5 and progress < 0.75)
 	motion.face.set_spotted(not _spotted if blink else _spotted)
+
+func _update_kitsunebi(dt: float) -> void:
+	if not read_input or not _spotted or _black_left <= 0.0:
+		_cast_target = null
+		_cast_time = 0.0
+		return
+	if _cast_time == 0.0:
+		if not Input.is_action_just_pressed(&"kitsunebi"):
+			return
+		_cast_target = Kitsunebi.nearest(self, kitsunebi_range)
+		if not _cast_target:
+			return
+		var offset := _cast_target.center() - global_position
+		offset.y = 0.0
+		_cast_from = _heading
+		_cast_yaw = _heading if offset.is_zero_approx() else atan2(offset.x, offset.z)
+	if _cast_target and not _cast_target.alive():
+		_cast_target = null
+		_cast_time = 0.0
+		return
+
+	_cast_time += dt
+	if _cast_time >= motion.duration(&"kitsunebi") - 1e-9:
+		_cast_time = 0.0
+		return
+	# Aim once. The stick still accelerates the body and the camera stays live.
+	if _cast_target:
+		_heading = lerp_angle(_cast_from, _cast_yaw, smoothstep(0.0, RELEASE, _cast_time))
+		model.rotation.y = _heading
+	motion.point(_cast_time, not reaction.active)
+	if _cast_target and _cast_time >= RELEASE - 1e-9:
+		var fire := FLAME.instantiate()
+		add_child(fire)
+		fire.hit.connect(_apply_hit.bind(&"kitsunebi", kitsunebi_damage), CONNECT_ONE_SHOT)
+		fire.launch(self, _cast_target, _bone_point("Paw.R", Vector3.UP * 0.21))
+		_cast_target = null
 
 func _burst(puff: CPUParticles3D, forward := 0.0) -> void:
 	# Keep the burst at the point of contact as Pip moves away.
@@ -462,7 +533,7 @@ func _move(dt: float) -> void:
 			_braking = not flat.is_zero_approx()
 		else:
 			flat = flat.move_toward(target, (acceleration if grounded else 8.0) * dt)
-		if not target.is_zero_approx() and not _braking:
+		if not target.is_zero_approx() and not _braking and (_cast_time == 0.0 or _cast_time >= 8.0 / 30.0):
 			turn = _face_direction(target, dt)
 	velocity.x = flat.x
 	velocity.z = flat.z
@@ -471,7 +542,7 @@ func _move(dt: float) -> void:
 	var change := get_position_delta()
 	speed = Vector2(change.x, change.z).length() / dt
 	var resting := is_on_floor() and target.is_zero_approx() and pose == &"idle"
-	_idle = _idle + dt if resting and not reaction.active else 0.0
+	_idle = _idle + dt if resting and not reaction.active and _cast_time == 0.0 else 0.0
 	if is_on_ceiling():
 		_flight_left = 0.0
 		flying = false
@@ -862,11 +933,14 @@ func _check_hit(shape: Shape3D, placement: Transform3D, attack: StringName, dama
 		if not space.intersect_ray(ray).is_empty():
 			continue
 		_hit[contact.collider_id] = true
-		attack_hit.emit(target, attack, damage)
-		if attack == &"tail_whip":
-			tail_whip_hit.emit(target)
-		if damage > 0 and is_instance_valid(target) and target.has_method("take_damage"):
-			target.take_damage(damage)
+		_apply_hit(target, attack, damage)
+
+func _apply_hit(target: CollisionObject3D, attack: StringName, damage: int) -> void:
+	attack_hit.emit(target, attack, damage)
+	if attack == &"tail_whip":
+		tail_whip_hit.emit(target)
+	if damage > 0 and is_instance_valid(target) and target.has_method("take_damage"):
+		target.take_damage(damage)
 
 func _ground_pound(dt: float) -> void:
 	# Stop over the chosen spot. Hold the last air pose on longer drops.

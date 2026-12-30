@@ -46,8 +46,8 @@ func check_fur(player, expected: bool) -> void:
 	if expected:
 		check(brushes.size() == player.tail_count, "distinct brush patterns")
 
-func hold(device: int, ticks: int, start: bool, axis: bool) -> void:
-	send(device, true, axis)
+func hold(device: int, ticks: int, start: bool) -> void:
+	send(device, true)
 	check(Input.is_action_pressed("transform_coat") and not Input.is_action_pressed("pan_left"),
 			"coat without camera input")
 	var duration := roundi(pip.transform_hold_duration * 60)
@@ -74,7 +74,7 @@ func hold(device: int, ticks: int, start: bool, axis: bool) -> void:
 			check(not pip.reaction.active, "finished while still held")
 		if t == ticks or t == duration:
 			check_fur(pip, expected)
-	send(device, false, axis)
+	send(device, false)
 	await process_frame
 	var complete: bool = pip.tail_count >= 3 and ticks >= duration
 	check_fur(pip, not start if complete else start)
@@ -103,10 +103,11 @@ func run() -> void:
 		level.restart()
 		await step(3)
 		check_fur(pip, false)
-		send(PS, true, true)
-		check(Input.is_action_pressed("pan_left") and not Input.is_action_pressed("transform_coat"),
-				"PlayStation right stick still pans")
-		send(PS, false, true)
+		for device in [PS, N64]:
+			send(device, true, true)
+			check(Input.is_action_pressed("pan_left") and not Input.is_action_pressed("transform_coat")
+					and not Input.is_action_pressed("kitsunebi"), "right stick only pans")
+			send(device, false, true)
 		await process_frame
 		if count >= 3:
 			# Entering the unlocked state while already held needs a fresh edge.
@@ -119,22 +120,22 @@ func run() -> void:
 					"unlock is silent and normal")
 			send(PS, false)
 			await process_frame
-		await hold(N64, 9, false, false)
-		await hold(PS, 36, false, false)
-		await hold(N64, 150, false, true)
+		await hold(N64, 9, false)
+		await hold(PS, 36, false)
+		await hold(N64, 150, false)
 		if count >= 3:
 			await movement()
-			await hold(N64, 9, true, true)
-			await hold(PS, 36, true, false)
-			await hold(PS, 60, true, false)
+			await hold(N64, 9, true)
+			await hold(PS, 36, true)
+			await hold(PS, 60, true)
 			pip.transform_hold_duration = 0.5
-			await hold(PS, 30, false, false)
-			await hold(N64, 30, true, false)
+			await hold(PS, 30, false)
+			await hold(N64, 30, true)
 			await step(26)
 			check(not pip.reaction.active and not pip.motion.face.spotted, "settled normal")
 			await interrupt()
 		else:
-			await hold(PS, 60, false, false)
+			await hold(PS, 60, false)
 		check(pip.tail_count == count and level.yaw == 0.0, "unchanged rig and camera")
 		level.free()
 	print("Coat failures ", failures)
@@ -162,7 +163,7 @@ func interrupt() -> void:
 	pip.motion.seek_clip(pip.motion.clip, pip.motion.seconds)
 	check(channels == pip.motion.face.channels and current.is_equal_approx(rig.get_bone_pose_rotation(ear)),
 			"cancel returns to live pose and face")
-	await hold(PS, 29, false, false)
+	await hold(PS, 29, false)
 	check(pip.motion.face.channels[4] == 5, "last tick cancels before snarl")
 	await step(12)
 	check(not pip._spotted and not pip.reaction.active, "no delayed change")
@@ -208,7 +209,7 @@ func movement() -> void:
 	send(PS, false)
 	await step(5)
 	check_fur(pip, true)
-	send(N64, true, true)
+	send(N64, true)
 	Input.action_press("jump")
 	await step(20)
 	check(pip.motion.clip == "jump", "jump during hold")
@@ -218,7 +219,7 @@ func movement() -> void:
 		compare_moving(twin, true)
 	check(pip.motion.clip == "flight", "second blink during flight")
 	check_fur(pip, false)
-	send(N64, false, true)
+	send(N64, false)
 	await process_frame
 	check(pip.motion.clip == "flight", "release leaves flight active")
 	check_fur(pip, true)
@@ -226,7 +227,7 @@ func movement() -> void:
 	Input.action_release("forward")
 	await step(60)
 	pip.take_damage()
-	send(N64, true, true)
+	send(N64, true)
 	await step(9)
 	check(pip.motion.clip == "hurt", "hurt during blink")
 	twin.motion.seek_clip("hurt", pip.motion.seconds)
@@ -234,7 +235,7 @@ func movement() -> void:
 	var remaining: float = pip._invulnerable_left
 	pip.take_damage()
 	check(remaining > 0 and pip._invulnerable_left == remaining, "hit immunity unaffected")
-	send(N64, false, true)
+	send(N64, false)
 	await process_frame
 	check_fur(pip, true)
 	check_fur(twin, false)

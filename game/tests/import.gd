@@ -3,7 +3,7 @@ extends SceneTree
 const PLAYER = preload("res://pip/Pip.tscn")
 const SOURCE = preload("res://tests/poses.json")
 const TICKS := {"idle":60,"walk":24,"run":16,"crawl":20,"flight":24,"fall":24,"idle_fidget":54,
-	"coat_struggle":42,"coat_release":42,
+	"kitsunebi":12,"coat_struggle":42,"coat_release":42,
 	"skid":26,"jump":12,"land":18,"hurt":23,"celebrate":48,"air_kick":16,
 	"ground_pound":16,"ground_pound_land":18,"tail_whip":20,"tail_whip_walk":20,"tail_whip_run":20,
 	"tail_sweep":20,"tail_sweep_walk":20,"tail_sweep_run":20,"dive":18,"roll":22,

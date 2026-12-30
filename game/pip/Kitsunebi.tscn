@@ -1,0 +1,51 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://pip/kitsunebi.gd" id="driver"]
+[ext_resource type="Shader" path="res://pip/kitsunebi.gdshader" id="fire"]
+
+[sub_resource type="ShaderMaterial" id="flame"]
+shader = ExtResource("fire")
+render_priority = 1
+
+[sub_resource type="QuadMesh" id="card"]
+material = SubResource("flame")
+size = Vector2(0.52, 0.52)
+center_offset = Vector3(0, 0.068, 0)
+
+[sub_resource type="Gradient" id="afterglow"]
+offsets = PackedFloat32Array(0, 0.38, 1)
+colors = PackedColorArray(0.8, 1, 1, 1, 0.07, 0.82, 1, 0.8, 0.46, 0.13, 1, 0)
+
+[sub_resource type="StandardMaterial3D" id="light"]
+transparency = 1
+shading_mode = 0
+vertex_color_use_as_albedo = true
+
+[sub_resource type="SphereMesh" id="spark"]
+material = SubResource("light")
+radius = 0.096
+height = 0.192
+radial_segments = 6
+rings = 2
+
+[sub_resource type="Curve" id="shrink"]
+_data = [Vector2(0, 1), 0.0, -1.0, 0, 0, Vector2(1, 0), -1.0, 0.0, 0, 0]
+point_count = 2
+
+[node name="Kitsunebi" type="MeshInstance3D"]
+top_level = true
+cast_shadow = 0
+mesh = SubResource("card")
+script = ExtResource("driver")
+
+[node name="Trail" type="CPUParticles3D" parent="."]
+cast_shadow = 0
+amount = 26
+lifetime = 0.23
+mesh = SubResource("spark")
+gravity = Vector3(0, 4, 0)
+spread = 180.0
+initial_velocity_min = 0.1
+initial_velocity_max = 0.4
+scale_amount_curve = SubResource("shrink")
+color_ramp = SubResource("afterglow")
