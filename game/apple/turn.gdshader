@@ -2,6 +2,7 @@ shader_type spatial;
 render_mode unshaded;
 
 uniform sampler2D frames : source_color, filter_linear, repeat_disable;
+instance uniform bool grayed_out = false;
 
 void vertex() {
 	// Keep the card's center and size while aligning its axes to the screen.
@@ -17,8 +18,11 @@ void vertex() {
 }
 
 void fragment() {
-	vec4 apple = texture(frames, UV);
-	ALBEDO = apple.rgb;
-	ALPHA = apple.a;
+	vec4 pixel = texture(frames, UV);
+	ALBEDO = pixel.rgb;
+	if (grayed_out) {
+		ALBEDO = vec3(dot(pixel.rgb, vec3(0.45, 0.40, 0.15)));
+	}
+	ALPHA = pixel.a;
 	ALPHA_SCISSOR_THRESHOLD = 0.5;
 }

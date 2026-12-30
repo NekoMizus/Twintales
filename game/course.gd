@@ -68,6 +68,7 @@ func _box(label: String, center: Vector3, size: Vector3, layer := 1) -> void:
 	body.add_child(art)
 
 func restart() -> void:
+	get_tree().call_group(&"heart_drops", &"queue_free")
 	_respawn()
 	restarted.emit()
 

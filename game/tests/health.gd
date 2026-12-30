@@ -22,6 +22,11 @@ func check_hearts(level, expected: Array) -> void:
 		hearts.append(heart.get_instance_shader_parameter(&"hp"))
 	check(hearts == expected, "HUD shows %s, expected %s" % [hearts, expected])
 
+func check_centered(level) -> void:
+	var hud: Control = level.get_node("Health/Hearts")
+	check(hud.get_global_rect().get_center().x == hud.get_viewport_rect().get_center().x,
+			"Center the health display as hearts unlock")
+
 func run() -> void:
 	for action in InputMap.get_actions():
 		InputMap.action_erase_events(action)
@@ -31,6 +36,7 @@ func run() -> void:
 	await step(3)
 	check(pip.health == 4 and pip.max_health == 4, "Start with one full capsule")
 	check_hearts(level, [4])
+	check_centered(level)
 	pip.take_damage(0)
 	pip.take_damage(-1)
 	check(pip.health == 4, "Ignore nonpositive damage")
@@ -47,6 +53,7 @@ func run() -> void:
 
 	pip.reset_at(Vector3.ZERO)
 	await step(3)
+	check_centered(level)
 	pip.take_damage(5)
 	check_hearts(level, [2, 0])
 	pip.heal(3)
@@ -68,5 +75,60 @@ func run() -> void:
 	await step(24)
 	check(pip.position.length() < 0.01 and pip.health == 8, "Respawn refills unlocked hearts")
 	check_hearts(level, [4, 4])
+	await check_drops(level)
 	print("Health failures ", failures)
 	quit(1 if failures else 0)
+
+func check_drops(level) -> void:
+	var pip = level.pip
+	var rat = level.rat
+	rat.take_damage(1)
+	await step(24)
+	check(not has_group(&"heart_drops"), "Nonlethal hit gives no drop")
+	rat.take_damage(99)
+	await step(23)
+	var drop := get_first_node_in_group(&"heart_drops")
+	check(drop != null, "Defeat drops a heart")
+	if not drop:
+		return
+	var pickup: Area3D = drop.get_node("Pickup")
+	var card: MeshInstance3D = pickup.get_node("Heart/Card")
+	await step(16)
+	var peak := pickup.position.y
+	await step(25)
+	var bounce := pickup.position.y
+	await step(10)
+	check(peak > bounce and absf(bounce - pickup.position.y - card.get_aabb().size.y * 0.25) < 0.01,
+			"Launch and rebound a quarter of the card height")
+	check(card.get_instance_shader_parameter(&"grayed_out") == true, "Gray at full HP")
+	pip.reset_at(drop.position + Vector3.BACK)
+	Input.action_press("forward")
+	await step(33)
+	Input.action_release("forward")
+	check(is_instance_valid(drop) and pip.position.z < drop.position.z - 0.6, "Run through at full HP")
+	pip.take_damage(2)
+	check(card.get_instance_shader_parameter(&"grayed_out") == false, "Color returns after damage")
+	pip.reset_at(drop.position)
+	await step(4)
+	check(not is_instance_valid(drop) and pip.health == 7, "Consume once for one HP")
+	check_hearts(level, [4, 3])
+
+	level.restart()
+	rat.heart_hp_given = 2
+	rat.take_damage(99)
+	await step(80)
+	drop = get_first_node_in_group(&"heart_drops")
+	pip.reset_at(drop.position)
+	await step(3)
+	pip.take_damage(3)
+	await step(3)
+	check(not is_instance_valid(drop) and pip.health == 7, "Custom healing on an existing overlap")
+
+	level.restart()
+	check(rat.heart_disappearance_duration == 60.0, "One-minute default lifetime")
+	rat.heart_disappearance_duration = 1.0
+	rat.take_damage(99)
+	await step(78)
+	check(has_group(&"heart_drops"), "Keep drop until timeout")
+	await step(6)
+	check(not has_group(&"heart_drops"), "Remove uncollected drop on timeout")

@@ -1,7 +1,8 @@
 extends CharacterBody3D
 
-enum State { PATROL, ALERT, CHASE, WINDUP, BITE, RECOVER, HURT, DOWN }
+enum State { PATROL, ALERT, CHASE, WINDUP, BITE, RECOVER, HURT, DOWN, RESPAWNING }
 
+const HEART_DROP = preload("res://heart/Drop.tscn")
 const STRIDE := 0.4
 const REACH := 0.67
 const ALERT_TIME := 0.32
@@ -19,6 +20,11 @@ const STUN := 0.36
 @export_range(1, 100, 1, "or_greater") var max_health := 3
 @export_range(0, 100, 1, "or_greater") var bite_damage := 1
 @export_range(0.5, 30.0, 0.1, "suffix:s") var respawn_delay := 3.0
+
+@export_group("Heart Drop", "heart_")
+## Seconds from the start of the capsule's jump until it disappears.
+@export_range(0.5, 120.0, 0.1, "or_greater", "suffix:s") var heart_disappearance_duration := 60.0
+@export_range(1, 100, 1, "or_greater") var heart_hp_given := 1
 
 @onready var _home := global_position
 @onready var _model: Node3D = $Model
@@ -99,7 +105,14 @@ func _physics_process(dt: float) -> void:
 	_time += dt
 	if state == State.DOWN and _time >= STUN:
 		hide()
-		if _time >= respawn_delay and (not is_instance_valid(player)
+		_enter(State.RESPAWNING)
+		if is_instance_valid(player):
+			var drop := HEART_DROP.instantiate()
+			drop.position = position
+			get_parent().add_child(drop)
+			drop.launch(player, heart_hp_given, heart_disappearance_duration)
+	if state == State.RESPAWNING:
+		if _time + STUN >= respawn_delay and (not is_instance_valid(player)
 				or player.global_position.distance_to(_home) > REACH):
 			reset()
 		return

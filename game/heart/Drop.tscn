@@ -1,0 +1,39 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://heart/drop.gd" id="drop"]
+[ext_resource type="PackedScene" path="res://heart/Heart.tscn" id="heart"]
+
+[sub_resource type="SphereShape3D" id="reach"]
+radius = 0.34
+
+[sub_resource type="StandardMaterial3D" id="shade"]
+transparency = 1
+shading_mode = 0
+albedo_color = Color(0.15, 0.06, 0.27, 0.34)
+
+[sub_resource type="CylinderMesh" id="shadow"]
+material = SubResource("shade")
+top_radius = 0.18
+bottom_radius = 0.18
+height = 0.002
+radial_segments = 10
+cap_bottom = false
+
+[node name="HeartDrop" type="Node3D" groups=["heart_drops"]]
+script = ExtResource("drop")
+
+[node name="Shadow" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0.004, 0)
+mesh = SubResource("shadow")
+cast_shadow = 0
+
+[node name="Pickup" type="Area3D" parent="."]
+position = Vector3(0, 0.34, 0)
+collision_layer = 0
+collision_mask = 2
+monitorable = false
+
+[node name="Reach" type="CollisionShape3D" parent="Pickup"]
+shape = SubResource("reach")
+
+[node name="Heart" parent="Pickup" instance=ExtResource("heart")]
