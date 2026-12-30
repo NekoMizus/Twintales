@@ -1,0 +1,37 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://heart/health.gd" id="health"]
+[ext_resource type="Shader" path="res://heart/quarters.gdshader" id="quarters"]
+[ext_resource type="Texture2D" path="res://heart/Turn.png" id="sheet"]
+
+[sub_resource type="AtlasTexture" id="front"]
+atlas = ExtResource("sheet")
+region = Rect2(0, 0, 64, 64)
+
+[sub_resource type="ShaderMaterial" id="grid"]
+shader = ExtResource("quarters")
+
+[node name="Health" type="CanvasLayer"]
+script = ExtResource("health")
+
+[node name="Hearts" type="GridContainer" parent="."]
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -8.0
+offset_top = 7.0
+offset_right = -8.0
+offset_bottom = 7.0
+grow_horizontal = 0
+mouse_filter = 2
+theme_override_constants/h_separation = 1
+theme_override_constants/v_separation = 0
+columns = 8
+
+[node name="Heart" type="TextureRect" parent="Hearts"]
+material = SubResource("grid")
+custom_minimum_size = Vector2(25, 25)
+layout_mode = 2
+mouse_filter = 2
+texture = SubResource("front")
+expand_mode = 1

@@ -3,6 +3,7 @@
 [ext_resource type="Script" uid="uid://dbstglbqt22ae" path="res://course.gd" id="course"]
 [ext_resource type="PackedScene" path="res://pip/Pip.tscn" id="pip"]
 [ext_resource type="PackedScene" path="res://rat/Rat.tscn" id="rat"]
+[ext_resource type="PackedScene" path="res://heart/Health.tscn" id="health"]
 
 [sub_resource type="ProceduralSkyMaterial" id="sky"]
 sky_top_color = Color(0.44, 0.5, 0.8, 1)
@@ -37,4 +38,7 @@ current = true
 
 [node name="Rat" parent="." unique_id=74849244 node_paths=PackedStringArray("player") instance=ExtResource("rat")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.22, 0, -3.35)
+player = NodePath("../Pip")
+
+[node name="Health" parent="." node_paths=PackedStringArray("player") instance=ExtResource("health")]
 player = NodePath("../Pip")

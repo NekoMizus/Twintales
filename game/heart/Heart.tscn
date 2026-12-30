@@ -1,0 +1,15 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://heart/Heart.glb" id="model"]
+[ext_resource type="Shader" path="res://apple/turn.gdshader" id="turn"]
+[ext_resource type="Texture2D" path="res://heart/Turn.png" id="frames"]
+
+[sub_resource type="ShaderMaterial" id="heart"]
+shader = ExtResource("turn")
+shader_parameter/frames = ExtResource("frames")
+
+[node name="Heart" instance=ExtResource("model")]
+
+[node name="Card" parent="." index="0"]
+material_override = SubResource("heart")
+cast_shadow = 0

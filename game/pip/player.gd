@@ -4,7 +4,9 @@ extends CharacterBody3D
 signal attack_hit(target: CollisionObject3D, attack: StringName, damage: int)
 signal tail_whip_hit(target: CollisionObject3D)
 signal aerial_attack_requested
+signal health_changed
 
+const HP_PER_HEART := 4
 const Kitsunebi = preload("res://pip/kitsunebi.gd")
 const FLAME = preload("res://pip/Kitsunebi.tscn")
 # Frame 5.5 of the 30 fps action, sampled at 60 Hz.
@@ -50,6 +52,7 @@ const KICK_HIT_END := 9.0 / 30.0
 
 ## Applied on scene entry. One tail disables flight, including held jumps.
 @export_enum("1:1", "2:2", "3:3", "4:4") var tail_count: int = 2
+@export_range(1, 8, 1, "or_greater") var starting_hearts := 1
 @export_range(0.2, 3.0) var walk_speed := 1.0
 @export_range(0.1, 2.0) var crawl_speed := 0.54
 @export_range(1.0, 7.0) var run_speed := 2.8
@@ -101,6 +104,10 @@ const KICK_HIT_END := 9.0 / 30.0
 @export_range(0, 100, 1, "or_greater") var roll_damage := 1
 @export_range(0, 100, 1, "or_greater") var ground_pound_damage := 2
 
+@onready var heart_capsules := starting_hearts
+var max_health: int:
+	get: return heart_capsules * HP_PER_HEART
+@onready var health := max_health
 @onready var motion := $Motion
 @onready var reaction := preload("res://pip/coat_reaction.gd").new($Motion)
 @onready var model: Node3D = $Model
@@ -332,8 +339,25 @@ func _planting() -> bool:
 	return (motion.clip == &"ground_pound_land" and motion.seconds < POUND_PLANT - 0.00001
 			or motion.clip == &"somersault_land" and motion.seconds < SOMERSAULT_PLANT - 0.00001)
 
+## Keep any existing damage when adding a full capsule.
+func unlock_heart() -> void:
+	heart_capsules += 1
+	heal(HP_PER_HEART)
+
+func heal(amount: int) -> void:
+	if amount <= 0 or health == max_health:
+		return
+	health = mini(max_health, health + amount)
+	health_changed.emit()
+
+func is_defeated() -> bool:
+	# Let the last hit play out before the course returns Pip to spawn.
+	return health == 0 and (_recoil <= 0.0 or not read_input)
+
 func take_damage(amount := 1, push_direction := Vector3.ZERO) -> void:
-	if amount <= 0 or _invulnerable_left > 0.0 or not is_on_floor() or _planting() or motion.clip == &"roll":
+	if amount <= 0 or health == 0 or _invulnerable_left > 0.0:
+		return
+	if not is_on_floor() or _planting() or motion.clip == &"roll":
 		return
 	_trails.clear()
 	_recoil = 0.26
@@ -343,6 +367,8 @@ func take_damage(amount := 1, push_direction := Vector3.ZERO) -> void:
 		push_direction = -model.basis.z
 	velocity = push_direction.normalized() * KNOCKBACK_SPEED
 	_braking = false
+	health = maxi(0, health - amount)
+	health_changed.emit()
 
 func _update_shoulder_view() -> void:
 	# Course follows after Pip moves. The last shoulder pressed wins until released.
@@ -394,7 +420,7 @@ func _move(dt: float) -> void:
 	var pound := _airborne and not tucked and Input.is_action_just_pressed("crouch")
 	_buffer = JUMP_BUFFER if Input.is_action_just_pressed("jump") else maxf(0.0, _buffer - dt)
 	# A fall or dive keeps the jump until Pip actually uses it.
-	var jump := _buffer > 0.0 and not _jump_spent and (grounded or _airborne)
+	var jump := health > 0 and _buffer > 0.0 and not _jump_spent and (grounded or _airborne)
 	var can_leap := grounded and pose == &"run" and _recoil <= 0.0
 	if grounded and tucked:
 		can_leap = speed > lerpf(walk_speed, run_speed, 0.25) and _recoil <= 0.0

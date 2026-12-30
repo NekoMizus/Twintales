@@ -76,6 +76,7 @@ func _respawn() -> void:
 		rat.reset()
 	_combat = 0.0
 	pip.reset_at(Vector3.ZERO)
+	pip.heal(pip.max_health)
 	yaw = 0.0
 	_held_view = &""
 	_recenter_progress = 1.0
@@ -90,7 +91,7 @@ func _respawn() -> void:
 func _physics_process(dt: float) -> void:
 	if Input.is_action_just_pressed("reset"):
 		restart()
-	elif pip.position.y < reset_height:
+	elif pip.position.y < reset_height or pip.is_defeated():
 		_respawn()
 	if Input.is_action_just_pressed("distance"):
 		distant = not distant

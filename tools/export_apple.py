@@ -1,13 +1,17 @@
-"""Rebake the sprite and export the billboard from the project root.
+"""Rebake a pickup sprite and export its billboard from the project root.
 
 blender -b art/Apple.blend --python-exit-code 1 -P tools/export_apple.py
+blender -b art/Heart.blend --python-exit-code 1 -P tools/export_apple.py
 """
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
 import bpy
 
-output = Path(__file__).resolve().parents[1] / "game/apple"
+asset = Path(bpy.data.filepath).stem
+if asset not in {"Apple", "Heart"}:
+    raise ValueError("Open Apple.blend or Heart.blend to export the billboard")
+output = Path(__file__).resolve().parents[1] / "game" / asset.lower()
 source = bpy.data.scenes["Turntable"]
 billboard = bpy.data.scenes["Billboard"]
 card = billboard.objects["Card"]
@@ -27,13 +31,13 @@ def bake_turn():
             bpy.ops.render.render(scene=source.name, write_still=True)
             image = bpy.data.images.load(source.render.filepath)
             if tuple(image.size) != (size, size):
-                raise ValueError("Render each apple at 64 × 64 pixels")
+                raise ValueError("Render each sprite at 64 × 64 pixels")
             frame = image.pixels[:]
             bpy.data.images.remove(image)
             if index == 0:
                 first_frame = frame
             elif index == 8 and frame == first_frame:
-                raise ValueError("The apple looks identical after half a turn. Check Turntable playback.")
+                raise ValueError("Identical frames after half a turn. Check Turntable playback.")
             x = (index % columns) * size
             y = (columns - 1 - index // columns) * size
             for row in range(size):
@@ -59,7 +63,7 @@ bpy.ops.object.select_all(action="DESELECT")
 card.select_set(True)
 bpy.context.view_layer.objects.active = card
 bpy.ops.export_scene.gltf(
-    filepath=str(output / "Apple.glb"),
+    filepath=str(output / f"{asset}.glb"),
     export_format="GLB",
     use_selection=True,
     use_active_scene=True,
