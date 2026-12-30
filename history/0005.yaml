@@ -1,0 +1,82 @@
+id: "0005"
+started_at: "2026-12-30T18:33:27.441Z"
+prompt: "Hello could you create a flat world with grass, keeping the art style consistent with the n64-era rareware aesthetic we're going for?"
+client: "Codex 0.180.0"
+provider: "openai"
+agents:
+  primary:
+    model: "gpt-6.3-astra"
+    reasoning_effort: "high"
+  reviewer:
+    role: "Independent privacy review"
+    model: null
+    reasoning_effort: null
+    status: "skipped"
+    finding: null
+references:
+  skills_used:
+    - "python"
+    - "record-history"
+  hooks_observed: []
+  instruction_files_consulted:
+    - "AGENTS.md"
+    - "agents/01-brief.md"
+    - "agents/02-references.md"
+    - "agents/03-world.md"
+    - "agents/04-topology.md"
+    - "agents/05-uv.md"
+    - "agents/06-paint.md"
+    - "agents/09-collision.md"
+    - "agents/10-export.md"
+    - "agents/11-review.md"
+    - "agents/MODELS.md"
+    - "agents/notes/reference-index.md"
+  mcp: []
+usage:
+  source: "Codex token_count events, cumulative totals minus prior turns"
+  scope: "Current turn through as_of, including repeated context. Cached input and reasoning output are subsets of input and output respectively. Later calls and the final response are excluded."
+  primary:
+    as_of: "2026-12-30T18:44:43.362Z"
+    input_tokens: 6087437
+    cached_input_tokens: 5973387
+    cache_write_input_tokens: 0
+    output_tokens: 22645
+    reasoning_output_tokens: 4164
+    total_tokens: 6110082
+  reviewer:
+    as_of: null
+    input_tokens: null
+    cached_input_tokens: null
+    cache_write_input_tokens: null
+    output_tokens: null
+    reasoning_output_tokens: null
+    total_tokens: null
+  combined:
+    input_tokens: 6087437
+    cached_input_tokens: 5973387
+    cache_write_input_tokens: 0
+    output_tokens: 22645
+    reasoning_output_tokens: 4164
+    total_tokens: 6110082
+changes:
+  created:
+    - ".ai/art/meadow/Gameplay.png"
+    - ".ai/art/meadow/Overview.png"
+    - "art/Meadow.blend"
+    - "game/landing.gdshaderinc"
+    - "game/landing.gdshaderinc.uid"
+    - "game/meadow/Meadow.glb"
+    - "game/meadow/Meadow.glb.import"
+    - "game/meadow/Meadow.tscn"
+    - "game/meadow/Meadow_Clover.png"
+    - "game/meadow/Meadow_Clover.png.import"
+    - "game/meadow/grass.tres"
+    - "game/meadow/paint.gdshader"
+    - "game/meadow/paint.gdshader.uid"
+    - "game/meadow/sunlight.tres"
+    - "game/tests/meadow.gd"
+    - "game/tests/meadow.gd.uid"
+    - "history/0005.yaml"
+    - "tools/export_meadow.py"
+  committed: false
+  pushed: false

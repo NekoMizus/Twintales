@@ -1,0 +1,9 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://meadow/paint.gdshader" id="paint"]
+[ext_resource type="Texture2D" path="res://meadow/Meadow_Clover.png" id="tile"]
+
+[resource]
+shader = ExtResource("paint")
+shader_parameter/grass = true
+shader_parameter/tile = ExtResource("tile")

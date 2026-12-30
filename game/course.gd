@@ -3,6 +3,12 @@ extends Node3D
 ## Time to swing in front of Pip (L) or behind her (R). Zero snaps instantly.
 @export_range(0.0, 1.0, 0.01, "suffix:s") var recenter_duration := 0.18
 
+@export_range(4., 52., 1., "degrees") var starting_pitch := 17.0
+@export var reset_height := -4.0
+## A Blender floor with the landing shader replaces the movement test track.
+@export var ground: MeshInstance3D
+
+@onready var pitch := starting_pitch
 @onready var rat := get_node_or_null("Rat") as Node3D
 @onready var pip := $Pip
 @onready var camera: Camera3D = $Camera
@@ -11,7 +17,6 @@ var _recenter_from := 0.0
 var _recenter_target := 0.0
 var _held_view := &""
 var _recenter_progress := 1.0
-var pitch := 17.0
 var distant := false
 var _anchor := 0.0
 var _lift := 0.0
@@ -22,14 +27,21 @@ var _mats: Array[ShaderMaterial] = []
 var _probe := SphereShape3D.new()
 
 func _ready() -> void:
+	if ground:
+		ground.material_override = ground.get_active_material(0).duplicate()
+		_mats.append(ground.material_override)
+	else:
+		_build_track()
+	_probe.radius = 0.115
+	camera.fov = rad_to_deg(2.0 * atan(13.5 / 35.0))
+	_follow(0.0)
+
+func _build_track() -> void:
 	# One box per playable surface. Painted marks share the exact visible lip.
 	_box("Safety", Vector3(0,-1.38,-6), Vector3(17,.6,29))
 	_box("Runway", Vector3(0,-.54,-2), Vector3(4,1.08,12))
 	_box("Receiver", Vector3(0,-.54,-13.6), Vector3(4,1.08,8))
 	_box("Wall", Vector3(1.85,.86,-2.9), Vector3(.30,1.72,4.6), 4)
-	_probe.radius = 0.115
-	camera.fov = rad_to_deg(2.0 * atan(13.5 / 35.0))
-	_follow(0.0)
 
 func _box(label: String, center: Vector3, size: Vector3, layer := 1) -> void:
 	var body := StaticBody3D.new()
@@ -61,7 +73,7 @@ func restart() -> void:
 	yaw = 0.0
 	_held_view = &""
 	_recenter_progress = 1.0
-	pitch = 17.0
+	pitch = starting_pitch
 	distant = false
 	_lift = 0.0
 	_flip_zoom = 0.0
@@ -70,7 +82,7 @@ func restart() -> void:
 	pip.camera_yaw = 0.0
 
 func _physics_process(dt: float) -> void:
-	if Input.is_action_just_pressed("reset") or pip.position.y < -4.0:
+	if Input.is_action_just_pressed("reset") or pip.position.y < reset_height:
 		restart()
 	if Input.is_action_just_pressed("distance"):
 		distant = not distant
