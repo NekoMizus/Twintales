@@ -2,6 +2,12 @@
 
 [ext_resource type="Script" path="res://heart/drop.gd" id="drop"]
 [ext_resource type="PackedScene" path="res://heart/Heart.tscn" id="heart"]
+[ext_resource type="Shader" path="res://heart/fizzle.gdshader" id="fizzle"]
+[ext_resource type="Texture2D" path="res://heart/Turn.png" id="frames"]
+
+[sub_resource type="ShaderMaterial" id="burst"]
+shader = ExtResource("fizzle")
+shader_parameter/frames = ExtResource("frames")
 
 [sub_resource type="SphereShape3D" id="reach"]
 radius = 0.34
@@ -21,6 +27,7 @@ cap_bottom = false
 
 [node name="HeartDrop" type="Node3D" groups=["heart_drops"]]
 script = ExtResource("drop")
+fizzle = SubResource("burst")
 
 [node name="Shadow" type="MeshInstance3D" parent="."]
 position = Vector3(0, 0.004, 0)

@@ -78,6 +78,7 @@ func _respawn() -> void:
 	_combat = 0.0
 	pip.reset_at(Vector3.ZERO)
 	pip.heal(pip.max_health)
+	$Health.reset()
 	yaw = 0.0
 	_held_view = &""
 	_recenter_progress = 1.0

@@ -5,6 +5,7 @@ signal attack_hit(target: CollisionObject3D, attack: StringName, damage: int)
 signal tail_whip_hit(target: CollisionObject3D)
 signal aerial_attack_requested
 signal health_changed
+signal heart_collected(origin: Vector3, previous_hp: int)
 
 const HP_PER_HEART := 4
 const Kitsunebi = preload("res://pip/kitsunebi.gd")
@@ -349,6 +350,12 @@ func heal(amount: int) -> void:
 		return
 	health = mini(max_health, health + amount)
 	health_changed.emit()
+
+func collect_heart(amount: int, origin: Vector3) -> void:
+	var previous := health
+	heal(amount)
+	if health > previous:
+		heart_collected.emit(origin, previous)
 
 func is_defeated() -> bool:
 	# Let the last hit play out before the course returns Pip to spawn.
