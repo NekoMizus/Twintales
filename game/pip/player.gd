@@ -22,6 +22,9 @@ const DIVE_REACH := 0.40
 # The roll carries the dive through frame 9, then slows into the plant on 13.
 const ROLL_BRAKE := 8.0 / 30.0
 const ROLL_PLANT := 12.0 / 30.0
+# Build up to full steering over two animation frames.
+const ROLL_TURN_RATE := deg_to_rad(480.0)
+const ROLL_TURN_ACCEL := ROLL_TURN_RATE / (2.0 / 30.0)
 # Blender frame 13 releases the tuck. The shoes plant on landing frame 8.
 const POUND_DROP := 12.0 / 30.0
 const POUND_PLANT := 7.0 / 30.0
@@ -101,6 +104,7 @@ var _jump_spent := false
 var _flight_left := 0.0
 var _pound_from_run := false
 var _dive_held := false
+var _roll_turn_rate := 0.0
 var _sweep_held := false
 var _crawl_ready := false
 var _strike := PhysicsShapeQueryParameters3D.new()
@@ -325,7 +329,7 @@ func _move(dt: float) -> void:
 		return
 	if grounded and pose == &"roll" and _recoil <= 0.0:
 		if motion.seconds < ROLL_PLANT - 0.00001:
-			_roll(dt, target)
+			_roll(dt, target, stick.length())
 			return
 		# Repeat only at the shoe plant, with enough speed to run out of the roll.
 		if _dive_held and Input.is_action_pressed("jump") and _gait(speed) == &"run":
@@ -696,6 +700,7 @@ func _dive(dt: float) -> void:
 	if is_on_floor():
 		# Both paws reach the floor 26 cm ahead of the pivot on roll frame 1.
 		_touch_down(fall_speed, 0.26)
+		_roll_turn_rate = 0.0
 		motion.seek_clip(&"roll", 0.0)
 	else:
 		motion.tick(&"dive", dt, 1.0, 0.0, 0.05)
@@ -705,11 +710,27 @@ func _dive(dt: float) -> void:
 		var center := _bone_point("Head_2", Vector3(0, 0.16, -0.14))
 		_check_hit(_face, Transform3D(Basis.IDENTITY, center), &"dive", dive_damage)
 
-func _roll(dt: float, target: Vector3) -> void:
+func _steer_roll(dt: float, target: Vector3, strength: float) -> float:
+	if target.is_zero_approx():
+		_roll_turn_rate = 0.0
+		return 0.0
+	var angle := angle_difference(_heading, atan2(target.x, target.z))
+	# Slow the turn when the remaining angle is just enough to brake.
+	var stop_rate := sqrt(2.0 * ROLL_TURN_ACCEL * absf(angle))
+	var desired := signf(angle) * minf(ROLL_TURN_RATE * strength, stop_rate)
+	_roll_turn_rate = move_toward(_roll_turn_rate, desired, ROLL_TURN_ACCEL * dt)
+	var turn := _roll_turn_rate * dt
+	if turn * angle >= 0.0 and absf(turn) >= absf(angle):
+		turn = angle
+		_roll_turn_rate = 0.0
+	_heading += turn
+	model.rotation.y = _heading
+	return turn
+
+func _roll(dt: float, target: Vector3, strength: float) -> void:
 	velocity.y = 0.0
-	var turn := 0.0
+	var turn := _steer_roll(dt, target, strength)
 	if not target.is_zero_approx():
-		turn = _face_direction(target, dt)
 		# Steer the momentum left after impact without restoring speed lost to walls.
 		velocity = model.basis.z * velocity.length()
 	if motion.seconds >= ROLL_BRAKE - 0.00001:

@@ -1107,7 +1107,14 @@ func roll_steering() -> void:
 	check(m.clip == "roll" and m.seconds == 0. and absf(p.position.x + 4.) < .002,
 			"side input leaves the airborne dive straight through touchdown")
 	var contact: Vector3 = p.position
-	await step(16)
+	await step()
+	var first_turn := Vector3.FORWARD.angle_to(p.velocity)
+	await step(7)
+	var midway := Vector3.FORWARD.angle_to(p.velocity)
+	check(first_turn > 0. and first_turn < deg_to_rad(4.) and
+			midway > deg_to_rad(35.) and midway < deg_to_rad(65.),
+			"ease into a curved roll before facing left")
+	await step(8)
 	check(m.clip == "roll" and p.position.x < contact.x - 1.
 			and p.velocity.is_equal_approx(Vector3.LEFT * p.dive_speed),
 			"roll turns with the stick and carries dive speed")
@@ -1119,6 +1126,25 @@ func roll_steering() -> void:
 			"chained dive follows the final roll heading")
 	Input.action_release("jump")
 	Input.action_release("crouch")
+
+	# A light tilt should give a small correction, then coast on release.
+	await reset(Vector3(-4,-1.08,6))
+	Input.action_press("forward")
+	await step(20)
+	Input.action_press("crouch")
+	await tap("jump")
+	Input.action_release("crouch")
+	Input.action_release("forward")
+	await step(37)
+	Input.action_press("left", .5)
+	await step(8)
+	var corrected: Vector3 = p.velocity.normalized()
+	var partial := Vector3.FORWARD.angle_to(corrected)
+	check(partial > 0. and partial < midway * .7, "light tilt steers a wider arc")
+	Input.action_release("left")
+	await step(8)
+	check(m.clip == "roll" and corrected.dot(p.velocity.normalized()) > .999,
+			"centering the stick holds the corrected heading")
 
 func somersault() -> void:
 	await reset()
