@@ -185,6 +185,7 @@ func run() -> void:
 	await moving_attacks(&"tail_sweep")
 	await moving_attacks(&"tail_whip")
 	await held_dives()
+	await roll_steering()
 	await tail_flight()
 	p.run_speed = 2.8
 	p.dive_speed = 4.8
@@ -1092,6 +1093,32 @@ func held_dives() -> void:
 	trigger.axis_value = 0.
 	event(trigger)
 	PADS.bind_buttons({test_pad: PADS.STANDARD})
+
+func roll_steering() -> void:
+	await reset(Vector3(-4,-1.08,6))
+	Input.action_press("forward")
+	await step(20)
+	Input.action_press("crouch")
+	Input.action_press("jump")
+	await step()
+	Input.action_release("forward")
+	Input.action_press("left")
+	await step(37)
+	check(m.clip == "roll" and m.seconds == 0. and absf(p.position.x + 4.) < .002,
+			"side input leaves the airborne dive straight through touchdown")
+	var contact: Vector3 = p.position
+	await step(16)
+	check(m.clip == "roll" and p.position.x < contact.x - 1.
+			and p.velocity.is_equal_approx(Vector3.LEFT * p.dive_speed),
+			"roll turns with the stick and carries dive speed")
+	# Adjust the stick again as Pip slows to a run.
+	Input.action_press("forward")
+	await step(9)
+	var diagonal := (Vector3.LEFT + Vector3.FORWARD).normalized()
+	check(m.clip == "dive" and p.velocity.dot(diagonal) > p.dive_speed - .01,
+			"chained dive follows the final roll heading")
+	Input.action_release("jump")
+	Input.action_release("crouch")
 
 func somersault() -> void:
 	await reset()

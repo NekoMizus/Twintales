@@ -707,13 +707,18 @@ func _dive(dt: float) -> void:
 
 func _roll(dt: float, target: Vector3) -> void:
 	velocity.y = 0.0
+	var turn := 0.0
+	if not target.is_zero_approx():
+		turn = _face_direction(target, dt)
+		# Steer the momentum left after impact without restoring speed lost to walls.
+		velocity = model.basis.z * velocity.length()
 	if motion.seconds >= ROLL_BRAKE - 0.00001:
 		var forward := model.basis.z
 		var exit_speed := maxf(0.0, target.dot(forward))
 		velocity = velocity.lerp(forward * exit_speed, minf(1.0, dt / (ROLL_PLANT - motion.seconds)))
 	_move_extended(dt, DIVE_REACH, dive_speed)
 	if is_on_floor():
-		motion.tick(&"roll", dt, 1.0, 0.0, 0.0)
+		motion.tick(&"roll", dt, 1.0, turn, 0.0)
 		# Follow the tucked trunk through the inversion, excluding the fanned tails.
 		var hips := _bone_point("Pelvis")
 		var neck := _bone_point("Head_2")
