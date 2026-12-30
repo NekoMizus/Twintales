@@ -5,6 +5,8 @@ from pathlib import Path
 import bpy
 
 BASE = Path(bpy.data.filepath).parent
+if BASE.name == "art":
+    BASE = BASE.parent
 TRACK = json.loads((BASE / "game" / "pip" / "face.json").read_text(encoding="utf-8"))
 NAMES = TRACK["sprites"][1:] + TRACK["gaze"][1:]
 

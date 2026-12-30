@@ -4,7 +4,7 @@ const PLAYER = preload("res://pip/Pip.tscn")
 const SOURCE = preload("res://tests/poses.json")
 const TICKS := {"idle":60,"walk":24,"run":16,"crawl":20,"flight":24,"fall":24,"idle_fidget":54,
 	"coat_struggle":42,"coat_release":42,
-	"skid":26,"jump":12,"land":18,"hurt":23,"celebrate":48,
+	"skid":26,"jump":12,"land":18,"hurt":23,"celebrate":48,"air_kick":16,
 	"ground_pound":16,"ground_pound_land":18,"tail_whip":20,"tail_whip_walk":20,"tail_whip_run":20,
 	"tail_sweep":20,"tail_sweep_walk":20,"tail_sweep_run":20,"dive":18,"roll":22,
 	"crouch_down":9,"crouch":48,
@@ -142,6 +142,18 @@ func run() -> void:
 			check(s.get_bone_global_pose(left).origin.distance_to(a.origin) < .00001 and
 					s.get_bone_global_pose(right).origin.distance_to(b.origin) < .00001, variant + " reach")
 			check(face.channels == expression, variant + " expression")
+	motion.seek_clip("air_kick", 6./30.)
+	var shoe := s.find_bone("Foot.L")
+	check(s.get_bone_global_pose(shoe).origin.y > 1.25, "kick reaches overhead")
+	motion.seek_clip("air_kick", motion.duration("air_kick"))
+	var recovery := []
+	for i in s.get_bone_count():
+		recovery.append(s.get_bone_global_pose(i))
+	var recovery_face: Array = face.channels
+	motion.seek_clip("fall", 0.)
+	for i in s.get_bone_count():
+		check(s.get_bone_global_pose(i).is_equal_approx(recovery[i]), "kick to fall " + s.get_bone_name(i))
+	check(face.channels == recovery_face, "kick to fall face")
 	motion.seek_clip("somersault", motion.duration("somersault"))
 	var ready := []
 	for i in s.get_bone_count():

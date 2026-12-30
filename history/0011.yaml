@@ -1,0 +1,61 @@
+id: "0011"
+started_at: "2026-12-30T19:32:15.432Z"
+prompt: "Can you create an animation for pip for when she attacks while airborne, she should do a backflip kick. It should move her upward slightly and forward very slightly. Reference Mario's up-air in super smash bros along with Captain Falcon's up air. Let me control the upward and forward movement with 0 being that they merely maintain their position until the animation is done."
+client: "Codex 0.180.0"
+provider: "openai"
+agents:
+  primary:
+    model: "gpt-6.3-astra"
+    reasoning_effort: "xhigh"
+  reviewer:
+    role: "Independent privacy review"
+    model: null
+    reasoning_effort: null
+    status: "skipped"
+    finding: null
+references:
+  skills_used:
+    - "python"
+    - "record-history"
+  hooks_observed: []
+  instruction_files_consulted:
+    - "AGENTS.md"
+    - "agents/08-motion.md"
+    - "agents/09-collision.md"
+    - "agents/10-export.md"
+    - "agents/11-review.md"
+    - "agents/MODELS.md"
+  mcp: []
+usage:
+  source: "Codex token_count events, cumulative totals minus prior turns"
+  scope: "Current turn through as_of, including repeated context. Cached input and reasoning output are subsets of input and output respectively. Later calls and the final response are excluded."
+  primary:
+    as_of: "2026-12-30T19:46:00.239Z"
+    input_tokens: 8995138
+    cached_input_tokens: 8836780
+    cache_write_input_tokens: 0
+    output_tokens: 28646
+    reasoning_output_tokens: 7370
+    total_tokens: 9023784
+  reviewer:
+    as_of: null
+    input_tokens: null
+    cached_input_tokens: null
+    cache_write_input_tokens: null
+    output_tokens: null
+    reasoning_output_tokens: null
+    total_tokens: null
+  combined:
+    input_tokens: 8995138
+    cached_input_tokens: 8836780
+    cache_write_input_tokens: 0
+    output_tokens: 28646
+    reasoning_output_tokens: 7370
+    total_tokens: 9023784
+changes:
+  created:
+    - ".ai/art/characters/fox-girl/v8/Pip-v8-air-kick.mp4"
+    - "art/Pip-v8.blend"
+    - "history/0011.yaml"
+  committed: false
+  pushed: false

@@ -40,6 +40,9 @@ const WHIP_PLANT := 14.0 / 30.0
 const WHIP_RECOVER := 15.0 / 30.0
 const WHIP_HIT_START := 6.0 / 30.0
 const WHIP_HIT_END := 13.0 / 30.0
+# The left sneaker snaps forward halfway to frame 4 and hooks back on frame 10.
+const KICK_HIT_START := 2.5 / 30.0
+const KICK_HIT_END := 9.0 / 30.0
 
 ## Applied on scene entry. One tail disables flight, including held jumps.
 @export_enum("1:1", "2:2", "3:3", "4:4") var tail_count: int = 2
@@ -69,9 +72,16 @@ const WHIP_HIT_END := 13.0 / 30.0
 ## Travel during a full hold with the stick fully tilted in one direction.
 @export_range(0.0, 20.0, 0.1, "or_greater", "suffix:m") var flight_distance := 8.0
 
+@export_group("Air Kick", "air_kick_")
+## Total rise during the flip. Zero holds the starting height, even on descent.
+@export_range(0.0, 2.0, 0.01, "or_greater", "suffix:m") var air_kick_height := 0.25
+## Total travel in the direction Pip faces when the kick starts. Zero holds her horizontal position.
+@export_range(0.0, 2.0, 0.01, "or_greater", "suffix:m") var air_kick_forward_distance := 0.08
+
 @export_group("Attack Damage")
 @export_range(0, 100, 1, "or_greater") var tail_whip_damage := 1
 @export_range(0, 100, 1, "or_greater") var tail_sweep_damage := 1
+@export_range(0, 100, 1, "or_greater") var air_kick_damage := 1
 ## Applies at the face on descent and at touchdown.
 @export_range(0, 100, 1, "or_greater") var dive_damage := 2
 ## Only targets untouched by this dive can be hit in the roll.
@@ -101,6 +111,7 @@ var _spotted := false
 var _coat_elapsed := 0.0
 var _airborne := false
 var _jump_spent := false
+var _kick_spent := false
 var _flight_left := 0.0
 var _pound_from_run := false
 var _dive_held := false
@@ -110,6 +121,7 @@ var _crawl_ready := false
 var _strike := PhysicsShapeQueryParameters3D.new()
 var _band := CylinderShape3D.new()
 var _face := SphereShape3D.new()
+var _shoe := SphereShape3D.new()
 var _torso := CapsuleShape3D.new()
 var _hit := {}
 
@@ -141,6 +153,7 @@ func _ready() -> void:
 	_strike.collide_with_areas = true
 	_strike.exclude = [get_rid()]
 	_torso.radius = 0.23
+	_shoe.radius = 0.22
 
 func reset_at(point: Vector3, yaw := 0.0) -> void:
 	global_position = point
@@ -157,6 +170,7 @@ func reset_at(point: Vector3, yaw := 0.0) -> void:
 	_invulnerable_left = 0.0
 	_airborne = false
 	_jump_spent = false
+	_kick_spent = false
 	_flight_left = 0.0
 	_pound_from_run = false
 	_dive_held = false
@@ -234,6 +248,7 @@ func _burst(puff: CPUParticles3D, forward := 0.0) -> void:
 func _touch_down(fall_speed: float, forward := 0.0) -> void:
 	_airborne = false
 	_jump_spent = false
+	_kick_spent = false
 	_flight_left = 0.0
 	_trails.clear()
 	# Kick dust farther on a long drop or a ground pound.
@@ -345,6 +360,11 @@ func _move(dt: float) -> void:
 		return
 	if _airborne and attack:
 		aerial_attack_requested.emit()
+	# A kick can stop a fall once per landing. Keep any unused recovery jump.
+	var start_kick := _airborne and attack and not _kick_spent
+	if not jump and (start_kick or (pose == &"air_kick" and not motion.finished())):
+		_air_kick(dt)
+		return
 	if pose == &"somersault":
 		_somersault(dt, aim)
 		return
@@ -750,6 +770,36 @@ func _roll(dt: float, target: Vector3, strength: float) -> void:
 	else:
 		_airborne = true
 		motion.tick(&"fall", dt, 1.0, 0.0, 0.1)
+
+func _air_kick(dt: float) -> void:
+	var previous := 0.0
+	if motion.clip == &"air_kick":
+		previous = motion.seconds
+	else:
+		_kick_spent = true
+		_flight_left = 0.0
+		_recoil = 0.0
+		_dive_held = false
+		_trails.clear()
+		_hit.clear()
+	# Replace momentum and gravity for exactly the length of the in-place action.
+	motion.tick(&"air_kick", dt, 1.0, 0.0, 0.05, dt)
+	var duration: float = motion.duration(&"air_kick")
+	var advance := smoothstep(0.0, duration, motion.seconds) - smoothstep(0.0, duration, previous)
+	var travel := Vector3.UP * air_kick_height + model.basis.z * air_kick_forward_distance
+	velocity = travel * (advance / dt)
+	move_and_slide()
+	var change := get_position_delta()
+	speed = Vector2(change.x, change.z).length() / dt
+	if is_on_floor():
+		_touch_down(0.0)
+		motion.seek_clip(&"land", 0.0)
+	elif motion.seconds >= KICK_HIT_START - 0.00001 and motion.seconds <= KICK_HIT_END + 0.00001:
+		var center := _bone_point("Foot.L", Vector3(-0.005, 0.018, -0.11))
+		_check_hit(_shoe, Transform3D(Basis.IDENTITY, center), &"air_kick", air_kick_damage)
+	if motion.finished():
+		velocity = Vector3.ZERO
+		speed = 0.0
 
 func _tail_attack(dt: float, clip: StringName) -> void:
 	# The crouching spin pivots in place. Only a whip from rest lunges.

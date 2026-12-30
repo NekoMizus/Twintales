@@ -107,6 +107,13 @@ func run() -> void:
 	# Keep Pepper still during each approach until Pip comes within biting range.
 	rat.patrol = PackedVector3Array()
 	rat.detection_radius = .5
+	# Only the opening snap of a low kick is close enough to reach Pepper.
+	await start(Vector3(.18, 0, .45))
+	await tap("jump")
+	await tap("attack")
+	await step(31)
+	check(hits == [[&"air_kick", 1]] and rat.health == 2, "air kick hits Pepper once")
+
 	# Approach at course speed so Pip passes Pepper during the strike.
 	for move in [&"tail_sweep", &"tail_whip"]:
 		await start(Vector3(0,0,4))

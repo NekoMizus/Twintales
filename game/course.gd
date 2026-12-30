@@ -119,16 +119,20 @@ func _follow(dt: float) -> void:
 	if pip.is_on_floor():
 		_anchor = move_toward(_anchor, pip.position.y, dt * 5.0)
 	var height := lerpf(_anchor, pip.position.y, 0.65)
-	# Give high jumps room for both the inverted ears and the landing shadow.
-	var flipping: bool = pip.motion.clip == &"somersault"
-	var rise := clampf((pip.position.y - _anchor) / 2.25, 0., 1.) if flipping else 0.
+	# Keep the landing shadow visible through a high kick and its descent.
+	# Ordinary jumps have 1.2 m of headroom. Tail flight already pulls back.
+	var altitude: float = pip.position.y - _anchor
+	var rise := clampf(altitude / 2.25, 0., 1.) if pip.motion.clip == &"somersault" else 0.
+	var falling_from_flip: bool = _flip_zoom > 0.0 and pip.motion.clip == &"fall"
+	if _flight_zoom == 0.0 and (pip.motion.clip == &"air_kick" or falling_from_flip):
+		rise = maxf(0.0, (altitude - 1.2) / (2.25 - 1.2))
 	_flip_zoom = move_toward(_flip_zoom, rise, dt * 3.2)
 	if not distant:
 		distance += 1.7 * _flip_zoom
 		height -= 0.35 * _flip_zoom
 	# Frame the extra altitude through descent, keeping the landing shadow in view.
 	if pip.motion.clip == &"flight" or _flight_zoom > 0.0:
-		var extra := maxf(0.0, pip.position.y - _anchor - 0.9)
+		var extra := maxf(0.0, altitude - 0.9)
 		_flight_zoom = maxf(extra, _flight_zoom - dt * 4.0)
 		distance += 2.35 * _flight_zoom
 		height -= 0.14 * _flight_zoom

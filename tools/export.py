@@ -1,4 +1,4 @@
-"""Blender background export. Changes made for sampling live only in memory."""
+"""Export art/Pip-v8.blend or a variant built with tails.py, sampling in memory."""
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import json
@@ -9,7 +9,8 @@ from mathutils import Matrix, Vector
 from mathutils.bvhtree import BVHTree
 
 BASE = Path(bpy.data.filepath).parent
-OUT = BASE / "game" / "pip"
+GAME = Path(__file__).resolve().parents[1] / "game"
+OUT = GAME / "pip"
 SCENE = bpy.context.scene
 RIG = SCENE.objects["Pip_Rig"]
 TURNS = ("crouch_turn_left", "crouch_turn_right")
@@ -20,9 +21,9 @@ LOOPS = dict(idle=60, walk=24, run=16, fall=24, crouch=48, crawl=20, flight=24,
              **dict.fromkeys(TURNS, 12))
 PERIOD = dict(LOOPS, coat_struggle=42, coat_release=42,
               idle_fidget=54, skid=26, jump=12, land=18, hurt=23, celebrate=48,
-              ground_pound=16, ground_pound_land=18, tail_whip=20, dive=18, roll=22,
+              ground_pound=16, ground_pound_land=18, tail_whip=20, dive=18, roll=22, air_kick=16,
               crouch_down=9, somersault=42, somersault_land=20, **dict.fromkeys(SWEEPS + MOVING_WHIPS, 20))
-FULL_CLEARANCE = {"dive", "roll", "crouch_down", "crouch", "somersault", "somersault_land",
+FULL_CLEARANCE = {"dive", "roll", "crouch_down", "crouch", "somersault", "somersault_land", "air_kick",
                   "flight", "crawl", *SWEEPS, *MOVING_WHIPS, *TURNS, *COAT}
 BRUSH_CLEARANCE = FULL_CLEARANCE | {"tail_whip"}
 Y_UP = Matrix.Rotation(-1.5707963267948966, 4, 'X')
@@ -106,7 +107,7 @@ def check_clearance(name, ticks):
                 if obj.type == "MESH" and not obj.name.startswith(("Varsity", "Brush.", "Sleeve")):
                     mesh, _, vertices = geometry(obj.name)
                     check(min(v.z for v in vertices) >= -0.0001, f"{obj.name} below floor at {label}")
-                    if name in ("flight", "crawl", *SWEEPS, *MOVING_WHIPS, *COAT):
+                    if name in ("flight", "crawl", "air_kick", *SWEEPS, *MOVING_WHIPS, *COAT):
                         check(not any(tail.overlap(mesh) for tail in brushes),
                               f"Brush in {obj.name} at {label}")
                     if obj.name == "Head":
@@ -169,6 +170,8 @@ def probes():
             samples.update((2, 5, 8, 12, 15, 18))  # Lift, pass and reach on each side
         elif name == "flight":
             samples.update((3, 6, 9, 15, 18, 21))  # Quarter turns of both revolutions
+        elif name == "air_kick":
+            samples.update((2, 3, 6, 9, 11, 13))  # Chamber, snap, overhead, hook and recovery
         elif name == "somersault":
             samples.update((5, 14, 19, 26, 30))  # Arch, tuck, inversion, unfold, reach
         elif name == "somersault_land":
@@ -301,7 +304,7 @@ def export():
         return
     for name in ("Coat.png", "Features.png"):
         (OUT/name).write_bytes(bpy.data.images[name].packed_file.data)
-    (BASE/"game/tests/poses.json").write_text(json.dumps(reference, separators=(",", ":"))+"\n", encoding="utf-8")
+    (GAME/"tests/poses.json").write_text(json.dumps(reference, separators=(",", ":"))+"\n", encoding="utf-8")
 
 
 if __name__ == "__main__":

@@ -88,6 +88,11 @@ def fan(name, t, period, poses, side, sign):
         return fan("dive", 18, 18, poses, side, sign)
     if name == "somersault" and t == period:
         return fan("somersault_land", 0, 20, poses, side, sign)
+    if name == "air_kick":
+        if t == 0:
+            return fan("jump", 12, 12, poses, side, sign)
+        if t == period:
+            return fan("fall", 0, 24, poses, side, sign)
     if name == "tail_sweep" and t in (0, period):
         name, t, period = "crouch", 0, 48
     if name == "crouch_down" and t == period:
@@ -122,6 +127,11 @@ def fan(name, t, period, poses, side, sign):
     phase = 2*pi*t/period
     lift = 0
     tuck = 0
+    if name == "air_kick":
+        # Keep the inner brushes in the plane of the flipping hips, behind the tucked shoe.
+        up = rig.pose.bones["Pelvis"].matrix.to_3x3() @ Vector((0, 1, 0))
+        yaw = 0
+        lift = atan2(-up.y, up.z)*180/pi
     if name in ("roll", "somersault", "ground_pound"):
         yaw = 0
         # Unwrap the arc through inversion. During the roll fan out along the deck.
@@ -151,6 +161,8 @@ def fan(name, t, period, poses, side, sign):
             curl = .5
         elif name in ("jump", "land"):
             curl = .8
+        elif name == "air_kick":
+            curl = .8*smooth(1-t/3) + smooth(1-(period-t)/4)
         elif attack:
             # Unwind for the strike and settle back into the starting stance.
             curl = (.7 if name == "tail_sweep" else 1)*smooth((abs(t-10)-5)/5)

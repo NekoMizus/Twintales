@@ -270,6 +270,7 @@ func run() -> void:
 	await dive_roll()
 	await tail_whip()
 	await combat()
+	await air_kick()
 	await aerial_moves()
 	await camera_buttons()
 	check(depth.values().min() > -.01, "blend floor")
@@ -450,10 +451,13 @@ func attack_buttons() -> void:
 		check(m.clip == "jump" and p.velocity.y > 4., pad + " separate jump")
 		await step(18)
 		await press_button(cases[i][1])
-		check(m.clip == "jump" and p.velocity.y > 0., pad + " attack leaves ascent alone")
-		await step(12)
+		check(m.clip == "air_kick", pad + " kick on ascent")
+		await reset()
+		await press_button(cases[i][2])
+		await step(32)
+		check(m.clip == "fall" and p.velocity.y < 0., pad + " falling")
 		await press_button(cases[i][1])
-		check(m.clip == "fall" and p.velocity.y < 0., pad + " attack leaves descent alone")
+		check(m.clip == "air_kick", pad + " kick on descent")
 		await reset()
 		Input.action_press("crouch")
 		await press_button(cases[i][1])
@@ -867,6 +871,77 @@ func run_off_side() -> void:
 			break
 	check(m.clip == "fall" and "run" in states, "run off runway")
 
+func air_kick() -> void:
+	var defaults := Vector2(p.air_kick_forward_distance, p.air_kick_height)
+	var ticks := roundi(m.duration(&"air_kick") * 60.)
+	for travel in [defaults, Vector2.ZERO, Vector2(.42, 0), Vector2(0, .36)]:
+		await reset(Vector3(-1.2, 0, 1.5))
+		p.air_kick_forward_distance = travel.x
+		p.air_kick_height = travel.y
+		Input.action_press("right")
+		await step(12)
+		await tap("jump")
+		await step(35 if travel.y == 0.0 else 8)
+		var start: Vector3 = p.position
+		var facing: Vector3 = p.model.basis.z
+		Input.action_release("right")
+		Input.action_press("back")
+		for i in ticks:
+			if i == 0 or i == 10:
+				await tap("attack")
+			else:
+				await step()
+			check(m.clip == "air_kick" and is_equal_approx(m.seconds, (i+1)/60.), "uninterrupted kick")
+			check(p.model.basis.z.is_equal_approx(facing), "kick direction locked")
+			if travel.x == 0.:
+				check(p.position.x == start.x and p.position.z == start.z, "no kick drift")
+			if travel.y == 0.:
+				check(p.position.y == start.y, "kick holds height on descent")
+		var finish: Vector3 = start + facing * travel.x + Vector3.UP * travel.y
+		check(p.position.distance_to(finish) < .0001 and p.velocity.is_zero_approx(), "kick distance")
+		Input.action_release("back")
+		await tap("attack")
+		check(m.clip == "fall" and p.velocity.y < 0., "gravity resumes, no repeated lift")
+		await step(38)
+		await tap("jump")
+		await tap("attack")
+		check(m.clip == "air_kick", "landing restores kick")
+	p.air_kick_forward_distance = defaults.x
+	p.air_kick_height = defaults.y
+
+	await reset()
+	Input.action_press("jump")
+	await step(35)
+	await tap("attack")
+	check(m.clip == "air_kick" and p._flight_left == 0. and
+			p.get_node("BrushTrails").mesh.get_surface_count() == 0, "kick ends tail flight")
+	await step(ticks)
+	check(m.clip == "fall", "holding jump cannot restart flight")
+	Input.action_release("jump")
+
+	await reset()
+	Input.action_press("crouch")
+	await tap("jump")
+	Input.action_release("crouch")
+	await step(40)
+	await tap("attack")
+	check(m.clip == "air_kick", "kick at the somersault apex")
+	for i in 90:
+		if p.is_on_floor():
+			break
+		var landing := Vector3(p.position.x, 0, p.position.z)
+		check(level.camera.is_position_in_frustum(landing), "high kick keeps landing in view")
+		await step()
+	check(p.is_on_floor(), "land after high kick")
+
+	await reset(Vector3(1.46, 0, -2))
+	Input.action_press("right")
+	await step(10)
+	await tap("jump")
+	await tap("attack")
+	await step(ticks - 1)
+	check(m.clip == "air_kick" and p.position.x < 1.486, "wall blocks kick travel")
+
 func aerial_moves() -> void:
 	var requests := []
 	var record := func(): requests.append(m.clip)
@@ -875,7 +950,7 @@ func aerial_moves() -> void:
 	await step(18)
 	Input.action_release("left")
 	await tap("tail_whip")
-	check(requests == [&"fall"] and m.clip == "fall", "air attack input during free fall")
+	check(requests == [&"fall"] and m.clip == "air_kick", "air attack input during free fall")
 	await tap("jump")
 	check(m.clip == "jump" and is_equal_approx(p.velocity.y, p.launch_speed),
 			"unused jump survives a long drop")
@@ -949,7 +1024,7 @@ func aerial_moves() -> void:
 	Input.action_release("crouch")
 	await step(22)
 	await press_button(JOY_BUTTON_B)
-	check(requests == [&"fall", &"dive"], "air attack input during leap")
+	check(requests == [&"fall", &"dive"] and m.clip == "air_kick", "N64 B during leap")
 	await press_button(JOY_BUTTON_A)
 	check(m.clip == "jump" and p.velocity.y > 4., "jump out of descending ground leap")
 	PADS.bind_buttons({test_pad: PADS.STANDARD})
@@ -1470,7 +1545,7 @@ func moving_attacks(move: StringName) -> void:
 
 func combat() -> void:
 	await reset()
-	var moves := [&"tail_whip", &"tail_sweep", &"dive", &"roll", &"ground_pound"]
+	var moves := [&"tail_whip", &"tail_sweep", &"dive", &"roll", &"ground_pound", &"air_kick"]
 	var defaults := {}
 	for i in moves.size():
 		var setting: String = moves[i] + "_damage"
@@ -1561,6 +1636,24 @@ func combat() -> void:
 	check(hits == [[floor_target, &"ground_pound"]] and floor_target.received == [7],
 			"ground pound impact")
 	floor_target.queue_free()
+
+	await reset()
+	hits.clear()
+	await tap("jump")
+	await step(17)
+	var front := attack_target(p.position + Vector3(-.18, .72, -.57), .04)
+	var above := attack_target(p.position + Vector3(0, 1.55, 0), .05)
+	var behind := attack_target(p.position + Vector3(-.18, 1.32, .37), .04)
+	var below := attack_target(p.position + Vector3(0, .15, 0), .04)
+	await tap("attack")
+	await step(3)
+	check(hits.is_empty(), "no hit before leg extension")
+	await step(28)
+	check(hits == [[front, &"air_kick"], [above, &"air_kick"], [behind, &"air_kick"]],
+			"shoe strikes front, overhead and behind in order")
+	check(above.received == [8] and below.received.is_empty(), "single kick hit, no body damage")
+	for target in [front, above, behind, below]:
+		target.queue_free()
 	p.attack_hit.disconnect(record)
 	for setting in defaults:
 		p.set(setting, defaults[setting])
@@ -1610,7 +1703,7 @@ func tail_whip() -> void:
 	await tap("jump")
 	check(m.clip == "jump" and is_equal_approx(p.velocity.y, p.launch_speed), "jump immediately at plant")
 	await tap("tail_whip")
-	check(m.clip == "jump", "no midair whip")
+	check(m.clip == "air_kick", "right trigger action becomes a kick in midair")
 
 	await reset()
 	hits.clear()
