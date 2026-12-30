@@ -1,5 +1,7 @@
 extends Node3D
 
+signal restarted
+
 ## Time to swing in front of Pip (L) or behind her (R). Zero snaps instantly.
 @export_range(0.0, 1.0, 0.01, "suffix:s") var recenter_duration := 0.18
 
@@ -66,6 +68,10 @@ func _box(label: String, center: Vector3, size: Vector3, layer := 1) -> void:
 	body.add_child(art)
 
 func restart() -> void:
+	_respawn()
+	restarted.emit()
+
+func _respawn() -> void:
 	if rat:
 		rat.reset()
 	_combat = 0.0
@@ -82,8 +88,10 @@ func restart() -> void:
 	pip.camera_yaw = 0.0
 
 func _physics_process(dt: float) -> void:
-	if Input.is_action_just_pressed("reset") or pip.position.y < reset_height:
+	if Input.is_action_just_pressed("reset"):
 		restart()
+	elif pip.position.y < reset_height:
+		_respawn()
 	if Input.is_action_just_pressed("distance"):
 		distant = not distant
 	var pan := Input.get_axis("pan_left", "pan_right")

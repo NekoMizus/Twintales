@@ -57,5 +57,39 @@ func run() -> void:
 	check(pip.position.x >= 24. and pip.position.y < -.1, "Run off the bank")
 	await step(60)
 	check(pip.is_on_floor() and pip.position.length() < .002, "Return to spawn")
+	await check_apples(level)
 	print("Meadow failures ", failures)
 	quit(1 if failures else 0)
+
+func check_apples(level) -> void:
+	var apples = level.get_node("Apples")
+	var trail = apples.get_node("Trail")
+	var first = trail.get_child(0)
+	var total: int = trail.get_child_count()
+	var count: Label = apples.get_node("HUD/Count")
+	check(apples.collected == 0 and total > 0, "No apples awarded on spawn")
+
+	Input.action_press("forward")
+	await step(27)
+	Input.action_release("forward")
+	check(apples.collected == 1 and not first.monitoring, "Run through the first apple")
+	level.pip.reset_at(Vector3.DOWN * 3.0)
+	await step(25)
+	check(apples.collected == 1 and not first.visible, "Keep the apple after a fall")
+	for pickup in trail.get_children():
+		level.pip.reset_at(pickup.global_position)
+		await step(3)
+		check(apples.collected == pickup.get_index() + 1, "Collect %s once" % pickup.name)
+	check(count.text == "%d/%d" % [total, total], "Complete apple counter")
+
+	# Restart while the last apple is still popping up.
+	Input.action_press("reset")
+	await step(2)
+	Input.action_release("reset")
+	await step(24)
+	check(count.text == "0/%d" % total, "Clear the apple counter")
+	for pickup in trail.get_children():
+		check(pickup.visible and pickup.monitoring, "Restore %s on restart" % pickup.name)
+	level.pip.reset_at(first.global_position)
+	await step(3)
+	check(apples.collected == 1, "Collect again after restart")

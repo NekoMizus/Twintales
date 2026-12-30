@@ -1,0 +1,62 @@
+id: "0014"
+started_at: "2026-12-30T20:01:01.376Z"
+prompt: "Add them as collectibles in the current world"
+client: "Codex 0.180.0"
+provider: "openai"
+agents:
+  primary:
+    model: "gpt-6.3-astra"
+    reasoning_effort: "high"
+  reviewer:
+    role: "Independent privacy review"
+    model: null
+    reasoning_effort: null
+    status: "skipped"
+    finding: null
+references:
+  skills_used:
+    - "record-history"
+  hooks_observed: []
+  instruction_files_consulted:
+    - "AGENTS.md"
+    - "agents/09-collision.md"
+    - "agents/11-review.md"
+    - "agents/MODELS.md"
+  mcp: []
+usage:
+  source: "Codex token_count events, cumulative totals minus prior turns"
+  scope: "Current turn through as_of, including repeated context. Cached input and reasoning output are subsets of input and output respectively. Later calls and the final response are excluded."
+  primary:
+    as_of: "2026-12-30T20:04:17.786Z"
+    input_tokens: 1376291
+    cached_input_tokens: 1349035
+    cache_write_input_tokens: 0
+    output_tokens: 6817
+    reasoning_output_tokens: 1441
+    total_tokens: 1383108
+  reviewer:
+    as_of: null
+    input_tokens: null
+    cached_input_tokens: null
+    cache_write_input_tokens: null
+    output_tokens: null
+    reasoning_output_tokens: null
+    total_tokens: null
+  combined:
+    input_tokens: 1376291
+    cached_input_tokens: 1349035
+    cache_write_input_tokens: 0
+    output_tokens: 6817
+    reasoning_output_tokens: 1441
+    total_tokens: 1383108
+changes:
+  created:
+    - "game/apple/Pickup.tscn"
+    - "game/apple/pickup.gd"
+    - "game/apple/pickup.gd.uid"
+    - "game/meadow/Apples.tscn"
+    - "game/meadow/apples.gd"
+    - "game/meadow/apples.gd.uid"
+    - "history/0014.yaml"
+  committed: false
+  pushed: false

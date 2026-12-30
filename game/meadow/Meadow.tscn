@@ -2,6 +2,7 @@
 
 [ext_resource type="PackedScene" path="res://Course.tscn" id="base"]
 [ext_resource type="PackedScene" path="res://meadow/Meadow.glb" id="landscape"]
+[ext_resource type="PackedScene" path="res://meadow/Apples.tscn" id="apples"]
 
 [node name="Meadow" node_paths=PackedStringArray("ground") instance=ExtResource("base")]
 ground = NodePath("Landscape/Turf")
@@ -12,3 +13,7 @@ reset_height = -1.3
 position = Vector3(-2.15, 0, -5.2)
 
 [node name="Landscape" parent="." instance=ExtResource("landscape")]
+
+[node name="Apples" parent="." instance=ExtResource("apples")]
+
+[connection signal="restarted" from="." to="Apples" method="reset"]

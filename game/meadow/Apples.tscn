@@ -1,0 +1,96 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://apple/Pickup.tscn" id="pickup"]
+[ext_resource type="Script" path="res://meadow/apples.gd" id="counter"]
+[ext_resource type="Texture2D" path="res://apple/Turn.png" id="sheet"]
+
+[sub_resource type="AtlasTexture" id="apple"]
+atlas = ExtResource("sheet")
+region = Rect2(0, 0, 64, 64)
+
+[node name="Apples" type="Node3D"]
+script = ExtResource("counter")
+
+[node name="Trail" type="Node3D" parent="."]
+
+[node name="Apple01" parent="Trail" instance=ExtResource("pickup")]
+position = Vector3(0.55, 0, -1.42)
+
+[node name="Apple02" parent="Trail" instance=ExtResource("pickup")]
+position = Vector3(1.85, 0, -3.15)
+
+[node name="Apple03" parent="Trail" instance=ExtResource("pickup")]
+position = Vector3(4, 0, -4.45)
+
+[node name="Apple04" parent="Trail" instance=ExtResource("pickup")]
+position = Vector3(6.4, 0, -4.85)
+
+[node name="Apple05" parent="Trail" instance=ExtResource("pickup")]
+position = Vector3(8.5, 0, -6.2)
+
+[node name="Apple06" parent="Trail" instance=ExtResource("pickup")]
+position = Vector3(9.4, 0, -8.6)
+
+[node name="Apple07" parent="Trail" instance=ExtResource("pickup")]
+position = Vector3(8.8, 0, -11.1)
+
+[node name="Apple08" parent="Trail" instance=ExtResource("pickup")]
+position = Vector3(7, 0, -13)
+
+[node name="Apple09" parent="Trail" instance=ExtResource("pickup")]
+position = Vector3(4.5, 0, -14)
+
+[node name="Apple10" parent="Trail" instance=ExtResource("pickup")]
+position = Vector3(1.8, 0, -14.3)
+
+[node name="Apple11" parent="Trail" instance=ExtResource("pickup")]
+position = Vector3(-0.9, 0, -14.1)
+
+[node name="Apple12" parent="Trail" instance=ExtResource("pickup")]
+position = Vector3(-3.5, 0, -13.3)
+
+[node name="Apple13" parent="Trail" instance=ExtResource("pickup")]
+position = Vector3(-5.8, 0, -11.9)
+
+[node name="Apple14" parent="Trail" instance=ExtResource("pickup")]
+position = Vector3(-7.5, 0, -9.8)
+
+[node name="Apple15" parent="Trail" instance=ExtResource("pickup")]
+position = Vector3(-8.5, 0, -7.3)
+
+[node name="Apple16" parent="Trail" instance=ExtResource("pickup")]
+position = Vector3(-8.7, 0, -4.6)
+
+[node name="Apple17" parent="Trail" instance=ExtResource("pickup")]
+position = Vector3(-8, 0, -2.1)
+
+[node name="Apple18" parent="Trail" instance=ExtResource("pickup")]
+position = Vector3(-6.4, 0, -0.1)
+
+[node name="Apple19" parent="Trail" instance=ExtResource("pickup")]
+position = Vector3(-4.2, 0, 1)
+
+[node name="Apple20" parent="Trail" instance=ExtResource("pickup")]
+position = Vector3(-1.8, 0, 0.1)
+
+[node name="HUD" type="CanvasLayer" parent="."]
+
+[node name="Icon" type="TextureRect" parent="HUD"]
+offset_left = 8.0
+offset_top = 7.0
+offset_right = 32.0
+offset_bottom = 31.0
+pivot_offset = Vector2(12, 12)
+mouse_filter = 2
+texture = SubResource("apple")
+expand_mode = 1
+
+[node name="Count" type="Label" parent="HUD"]
+offset_left = 34.0
+offset_top = 7.0
+offset_right = 95.0
+offset_bottom = 31.0
+theme_override_colors/font_outline_color = Color(0.1, 0.035, 0.14, 1)
+theme_override_constants/outline_size = 5
+theme_override_font_sizes/font_size = 16
+vertical_alignment = 1
