@@ -1,0 +1,816 @@
+extends CharacterBody3D
+
+## Once per collider per move, including targets without a take_damage method.
+signal attack_hit(target: CollisionObject3D, attack: StringName, damage: int)
+signal tail_whip_hit(target: CollisionObject3D)
+signal aerial_attack_requested
+
+const GLANCE_DELAY := 4.0
+const JUMP_BUFFER := 0.10
+const KNOCKBACK_SPEED := 4.0
+const HIT_INVULNERABILITY := 1.25
+# Time to coast to a stop from a full run, with no extra push from the stick.
+const CROUCH_STOP := 0.45
+# At rest a quarter turn takes one six-frame step.
+const CROUCH_TURN_RATE := deg_to_rad(450.0)
+# Distance between repeated plants of the same paw in Blender.
+const CRAWL_STRIDE := 0.36
+# The nose reaches 0.481 m from the pivot on all fours.
+const CRAWL_REACH := 0.27
+# At full extension the head reaches 0.61 m from the pivot, beyond the 0.215 m capsule.
+const DIVE_REACH := 0.40
+# The roll carries the dive through frame 9, then slows into the plant on 13.
+const ROLL_BRAKE := 8.0 / 30.0
+const ROLL_PLANT := 12.0 / 30.0
+# Blender frame 13 releases the tuck. The shoes plant on landing frame 8.
+const POUND_DROP := 12.0 / 30.0
+const POUND_PLANT := 7.0 / 30.0
+const POUND_SPEED := 7.5
+# Both shoes stay planted through frame 6 of the somersault landing.
+const SOMERSAULT_PLANT := 5.0 / 30.0
+const SOMERSAULT_TURN := deg_to_rad(35.0)
+const SOMERSAULT_TURN_RATE := deg_to_rad(120.0)
+# Tail whip frames 5–15 carry Pip forward. The brushes strike on frames 7–14.
+const SWEEP_HEIGHT := 0.32
+const WHIP_PUSH := 4.0 / 30.0
+const WHIP_PLANT := 14.0 / 30.0
+const WHIP_RECOVER := 15.0 / 30.0
+const WHIP_HIT_START := 6.0 / 30.0
+const WHIP_HIT_END := 13.0 / 30.0
+
+## Applied on scene entry. One tail disables flight, including held jumps.
+@export_enum("1:1", "2:2", "3:3", "4:4") var tail_count: int = 2
+@export_range(0.2, 3.0) var walk_speed := 1.0
+@export_range(0.1, 2.0) var crawl_speed := 0.54
+@export_range(1.0, 7.0) var run_speed := 2.8
+@export_range(1.0, 9.0) var dive_speed := 4.8
+@export_range(0.0, 2.0) var somersault_speed := 0.8
+@export_range(0.0, 1.5) var tail_whip_distance := 0.5
+## Maximum turn rate at full sideways stick while holding L or R.
+@export_range(0.0, 720.0, 1.0, "suffix:°/s") var shoulder_turn_rate := 180.0
+@export var acceleration := 19.0
+@export var braking := 13.5
+@export var gravity := 9.0
+@export var launch_speed := 4.05
+@export var read_input := true
+
+@export_group("Coat")
+## Hold C-Left or Triangle to change coats once Pip has at least three tails.
+@export_range(0.05, 5.0, 0.05, "or_greater", "suffix:s") var transform_hold_duration := 1.0
+
+@export_group("Tail Flight")
+## Powered time after the jump apex. Set to zero to disable flight.
+@export_range(0.0, 5.0, 0.05, "or_greater", "suffix:s") var flight_duration := 2.0
+## Extra rise above the jump apex for a full hold.
+@export_range(0.0, 10.0, 0.1, "or_greater", "suffix:m") var flight_height := 2.4
+## Travel during a full hold with the stick fully tilted in one direction.
+@export_range(0.0, 20.0, 0.1, "or_greater", "suffix:m") var flight_distance := 8.0
+
+@export_group("Attack Damage")
+@export_range(0, 100, 1, "or_greater") var tail_whip_damage := 1
+@export_range(0, 100, 1, "or_greater") var tail_sweep_damage := 1
+## Applies at the face on descent and at touchdown.
+@export_range(0, 100, 1, "or_greater") var dive_damage := 2
+## Only targets untouched by this dive can be hit in the roll.
+@export_range(0, 100, 1, "or_greater") var roll_damage := 1
+@export_range(0, 100, 1, "or_greater") var ground_pound_damage := 2
+
+@onready var motion := $Motion
+@onready var reaction := preload("res://pip/coat_reaction.gd").new($Motion)
+@onready var model: Node3D = $Model
+@onready var _trails := $BrushTrails
+@onready var _skid_dust: Array[CPUParticles3D] = [$Model/HeelDust, $Model/ToeDust]
+@onready var _jump_dust: CPUParticles3D = $JumpDust
+@onready var _land_dust: CPUParticles3D = $LandDust
+var camera_yaw := 0.0
+var shoulder_view := &""
+var _release_stick := Vector2.ZERO
+var _release_brake := false
+var speed := 0.0
+var _heading := PI
+var _somersault_heading := PI
+var _braking := false
+var _buffer := 0.0
+var _idle := 0.0
+var _recoil := 0.0
+var _invulnerable_left := 0.0
+var _spotted := false
+var _coat_elapsed := 0.0
+var _airborne := false
+var _jump_spent := false
+var _flight_left := 0.0
+var _pound_from_run := false
+var _dive_held := false
+var _sweep_held := false
+var _crawl_ready := false
+var _strike := PhysicsShapeQueryParameters3D.new()
+var _band := CylinderShape3D.new()
+var _face := SphereShape3D.new()
+var _torso := CapsuleShape3D.new()
+var _hit := {}
+
+func _enter_tree() -> void:
+	# Select the imported scene before Motion resolves its skeleton. Preserve
+	# the wrapper's particle emitters and leave the shared resources alone.
+	if tail_count == 2 or is_node_ready():
+		return
+	const VARIANTS := {
+		1: preload("res://pip/Pip-1T.glb"),
+		3: preload("res://pip/Pip-3T.glb"),
+		4: preload("res://pip/Pip-4T.glb"),
+	}
+	var scene: PackedScene = VARIANTS[tail_count]
+	var variant := scene.instantiate()
+	var original := $Model
+	var index := original.get_index()
+	remove_child(original)
+	variant.name = "Model"
+	for dust in [original.get_node("HeelDust"), original.get_node("ToeDust")]:
+		dust.reparent(variant, false)
+	original.free()
+	add_child(variant)
+	move_child(variant, index)
+
+func _ready() -> void:
+	model.rotation.y = _heading
+	_strike.collision_mask = 8
+	_strike.collide_with_areas = true
+	_strike.exclude = [get_rid()]
+	_torso.radius = 0.23
+
+func reset_at(point: Vector3, yaw := 0.0) -> void:
+	global_position = point
+	velocity = Vector3.ZERO
+	speed = 0.0
+	shoulder_view = &""
+	_release_stick = Vector2.ZERO
+	_heading = yaw + PI
+	model.rotation.y = _heading
+	_braking = false
+	_idle = 0.0
+	_buffer = 0.0
+	_recoil = 0.0
+	_invulnerable_left = 0.0
+	_airborne = false
+	_jump_spent = false
+	_flight_left = 0.0
+	_pound_from_run = false
+	_dive_held = false
+	_sweep_held = false
+	_crawl_ready = false
+	_hit.clear()
+	_trails.clear()
+	_coat_elapsed = 0.0
+	reaction.reset()
+	motion.face.set_spotted(_spotted)
+	# Restarting particles emits immediately, so defer it until the next action.
+	for puff in _skid_dust + [_jump_dust, _land_dust]:
+		puff.emitting = false
+		puff.hide()
+	motion.face.set_dialogue({})
+	motion.seek_clip(&"idle", 0.0)
+	reset_physics_interpolation()
+
+func _physics_process(dt: float) -> void:
+	_invulnerable_left = maxf(0.0, _invulnerable_left - dt)
+	_update_shoulder_view()
+	if read_input:
+		_move(dt)
+	# Gameplay, attack sockets and trails always see the original pose.
+	_update_coat(dt)
+	# The shoes keep the skid pose long after they stop sliding.
+	var sliding: bool = read_input and motion.clip == &"skid" and _braking and speed > 0.04
+	for puff in _skid_dust:
+		if sliding and not puff.visible:
+			puff.show()
+			puff.restart()
+		else:
+			puff.emitting = sliding
+
+func _update_coat(dt: float) -> void:
+	if not read_input or tail_count < 3:
+		if tail_count < 3 and _spotted:
+			_spotted = false
+			motion.face.set_spotted(false)
+		if reaction.active:
+			reaction.reset()
+			motion.seek_clip(motion.clip, motion.seconds)
+			motion.face.set_spotted(_spotted)
+			_coat_elapsed = 0.0
+		return
+	if not Input.is_action_pressed(&"transform_coat"):
+		if _coat_elapsed > 0.0:
+			reaction.cancel(_coat_elapsed, transform_hold_duration)
+			_coat_elapsed = 0.0
+			motion.face.set_spotted(_spotted)
+		reaction.recover(dt)
+		return
+	if Input.is_action_just_pressed(&"transform_coat"):
+		_coat_elapsed = 0.0
+		reaction.begin(_spotted)
+	elif _coat_elapsed == 0.0:
+		reaction.recover(dt)
+		return  # Already completed, or the button was down when unlocked.
+	_coat_elapsed += dt
+	# Allow for rounding when a physics tick lands exactly on a boundary.
+	var progress := _coat_elapsed / transform_hold_duration + 1e-9
+	reaction.hold(minf(progress, 1.0))
+	if progress >= 1.0:
+		_spotted = not _spotted
+		_coat_elapsed = 0.0
+	var blink := (progress >= 0.1 and progress < 0.2) or (progress >= 0.5 and progress < 0.75)
+	motion.face.set_spotted(not _spotted if blink else _spotted)
+
+func _burst(puff: CPUParticles3D, forward := 0.0) -> void:
+	# Keep the burst at the point of contact as Pip moves away.
+	puff.global_transform = model.global_transform.translated_local(Vector3(0.0, 0.055, forward))
+	puff.show()
+	puff.restart()
+
+func _touch_down(fall_speed: float, forward := 0.0) -> void:
+	_airborne = false
+	_jump_spent = false
+	_flight_left = 0.0
+	_trails.clear()
+	# Kick dust farther on a long drop or a ground pound.
+	var impact := smoothstep(launch_speed, POUND_SPEED, fall_speed)
+	_land_dust.initial_velocity_max = lerpf(3.7, 5.4, impact)
+	_land_dust.initial_velocity_min = lerpf(2.4, 3.8, impact)
+	_burst(_land_dust, forward)
+
+func _planting() -> bool:
+	return (motion.clip == &"ground_pound_land" and motion.seconds < POUND_PLANT - 0.00001
+			or motion.clip == &"somersault_land" and motion.seconds < SOMERSAULT_PLANT - 0.00001)
+
+func take_damage(amount := 1, push_direction := Vector3.ZERO) -> void:
+	if amount <= 0 or _invulnerable_left > 0.0 or not is_on_floor() or _planting() or motion.clip == &"roll":
+		return
+	_trails.clear()
+	_recoil = 0.26
+	_invulnerable_left = HIT_INVULNERABILITY
+	push_direction.y = 0.0
+	if push_direction.is_zero_approx():
+		push_direction = -model.basis.z
+	velocity = push_direction.normalized() * KNOCKBACK_SPEED
+	_braking = false
+
+func _update_shoulder_view() -> void:
+	# Course follows after Pip moves. The last shoulder pressed wins until released.
+	var front := Input.is_action_pressed("camera_front")
+	var rear := Input.is_action_pressed("recenter")
+	if front and (not rear or Input.is_action_just_pressed("camera_front")):
+		shoulder_view = &"camera_front"
+	elif rear and (not front or Input.is_action_just_pressed("recenter")):
+		shoulder_view = &"recenter"
+	elif not front and not rear:
+		shoulder_view = &""
+
+func _movement_aim(stick: Vector2, dt: float) -> Vector3:
+	if shoulder_view != &"":
+		var side := 1.0 if shoulder_view == &"camera_front" else -1.0
+		_release_stick = stick.normalized()
+		_release_brake = stick.y * side < -absf(stick.x)
+		if _release_brake:
+			return Vector3.ZERO
+		var turn := side * stick.x * deg_to_rad(shoulder_turn_rate) * dt
+		return Vector3.BACK.rotated(Vector3.UP, _heading + turn) * stick.length()
+
+	# Carry the last heading through release. Allow small stick jitter and speed changes.
+	if not _release_stick.is_zero_approx():
+		var unchanged := _release_stick.dot(stick.normalized()) > cos(deg_to_rad(3.0))
+		if unchanged and Input.get_axis("pan_left", "pan_right") == 0.0:
+			return Vector3.ZERO if _release_brake else model.basis.z * stick.length()
+		_release_stick = Vector2.ZERO
+	return Vector3(stick.x, 0, stick.y).rotated(Vector3.UP, camera_yaw)
+
+func _move(dt: float) -> void:
+	var stick := Input.get_vector("left", "right", "forward", "back")
+	var aim := _movement_aim(stick, dt)
+	var target := aim * (walk_speed if Input.is_action_pressed("walk") else run_speed)
+	var flat := Vector3(velocity.x, 0, velocity.z)
+	var grounded := is_on_floor()
+	var turn := 0.0
+	var pose: StringName = motion.clip
+	var attack := Input.is_action_just_pressed("attack") or Input.is_action_just_pressed("tail_whip")
+	var crouch_held := Input.is_action_pressed("crouch")
+	if not crouch_held:
+		_dive_held = false
+	# Holding the sweep chord must not start a crouch slide on recovery.
+	if not crouch_held or stick.is_zero_approx():
+		_sweep_held = false
+	var tucked: bool = pose in [&"crouch_down", &"crouch", &"crawl", &"tail_sweep"] or pose in motion.CROUCH_TURNS
+	if not tucked or not crouch_held or Input.is_action_just_pressed("crouch"):
+		_crawl_ready = false
+	var pound := _airborne and not tucked and Input.is_action_just_pressed("crouch")
+	_buffer = JUMP_BUFFER if Input.is_action_just_pressed("jump") else maxf(0.0, _buffer - dt)
+	# A fall or dive keeps the jump until Pip actually uses it.
+	var jump := _buffer > 0.0 and not _jump_spent and (grounded or _airborne)
+	var can_leap := grounded and pose == &"run" and _recoil <= 0.0
+	if grounded and tucked:
+		can_leap = speed > lerpf(walk_speed, run_speed, 0.25) and _recoil <= 0.0
+	elif pose == &"fall":
+		# Knockback can carry Pip opposite the direction she's trying to run.
+		can_leap = _gait(maxf(speed, target.length())) == &"run"
+	elif pose == &"ground_pound":
+		# Z also starts a pound. Allow Z slightly before jump on a running fall.
+		can_leap = _pound_from_run and motion.seconds < JUMP_BUFFER
+	if jump and can_leap and crouch_held:
+		# The trigger used to dive should not interrupt the run out of the roll.
+		_dive_held = true
+		if not grounded and not target.is_zero_approx():
+			_heading = atan2(target.x, target.z)
+			model.rotation.y = _heading
+		_recoil = 0.0
+		_dive(dt)
+		return
+	if grounded and pose == &"roll" and _recoil <= 0.0:
+		if motion.seconds < ROLL_PLANT - 0.00001:
+			_roll(dt, target)
+			return
+		# Repeat only at the shoe plant, with enough speed to run out of the roll.
+		if _dive_held and Input.is_action_pressed("jump") and _gait(speed) == &"run":
+			_dive(dt)
+			return
+	if pose == &"ground_pound" or pound:
+		if pose != &"ground_pound":
+			_flight_left = 0.0
+			_trails.clear()
+			_pound_from_run = can_leap
+			_hit.clear()
+		_ground_pound(dt)
+		return
+	if _airborne and attack:
+		aerial_attack_requested.emit()
+	if pose == &"somersault":
+		_somersault(dt, aim)
+		return
+	if pose == &"dive" and not jump:
+		_dive(dt)
+		return
+	if grounded and _planting():
+		move_and_slide()
+		motion.tick(pose, dt, 1.0, 0.0, 0.0)
+		return
+	var moving_attack: StringName = &""
+	if grounded and _recoil <= 0.0 and (
+			pose in motion.MOVING_ATTACKS or pose in [&"tail_whip", &"tail_sweep"]):
+		if _buffer > 0.0:
+			_trails.clear()
+		elif motion.seconds < WHIP_RECOVER - 0.00001:
+			if pose in motion.MOVING_ATTACKS:
+				moving_attack = pose
+			else:
+				_tail_attack(dt, pose)
+				return
+		elif pose == &"tail_sweep" and crouch_held and stick.is_zero_approx() and not motion.finished():
+			# Let the tips curl back up if the player stays in the crouch.
+			_tail_attack(dt, pose)
+			return
+	elif grounded and _recoil <= 0.0 and _buffer <= 0.0 and attack:
+		_dive_held = false
+		_braking = false
+		_idle = 0.0
+		_hit.clear()
+		# Allow crouch a few ticks before attack, while still sliding into the dip.
+		if speed >= 0.04 and (pose in [&"walk", &"run"] or (crouch_held and pose == &"crouch_down")):
+			var running := _gait(speed) == &"run"
+			if crouch_held:
+				moving_attack = &"tail_sweep_run" if running else &"tail_sweep_walk"
+				_sweep_held = not stick.is_zero_approx()
+			else:
+				moving_attack = &"tail_whip_run" if running else &"tail_whip_walk"
+		else:
+			_tail_attack(dt, &"tail_sweep" if crouch_held else &"tail_whip")
+			return
+	# Require a neutral stick and a stopped body, including after a crouch slide.
+	if grounded and jump and crouch_held and stick.is_zero_approx() and speed < 0.04 and _recoil <= 0.0:
+		_somersault(dt, aim)
+		return
+	# A crouched slide stays tucked through touchdown, even after release.
+	if not jump and _recoil <= 0.0 and moving_attack == &"" and (
+			(grounded and crouch_held and not _dive_held and not _sweep_held) or (_airborne and tucked)):
+		_crouch(dt, aim, stick.is_zero_approx())
+		return
+	# Only a normal launch arms flight. A second press cannot restore the hold.
+	var held := tail_count > 1 and Input.is_action_pressed("jump")
+	if not held or Input.is_action_just_released("jump") or flight_duration <= 0.0:
+		_flight_left = 0.0
+	var flying := false
+	if jump:
+		if grounded:
+			_burst(_jump_dust)
+		_jump_spent = true
+		_flight_left = flight_duration if held else 0.0
+		velocity.y = launch_speed
+		_buffer = 0.0
+		_recoil = 0.0
+		_braking = false
+		grounded = false
+	elif _flight_left > 0.0 and (pose == &"flight" or
+			(pose == &"jump" and velocity.y <= gravity * dt + 0.00001)):
+		# Take over on the first non-rising tick, even if launch or gravity changes.
+		flying = true
+		var fraction := minf(dt, _flight_left) / flight_duration
+		_flight_left = maxf(0.0, _flight_left - dt)
+		if _flight_left < 0.000001:
+			_flight_left = 0.0
+		velocity.y = flight_height * fraction / dt
+		target = aim * (flight_distance * fraction / dt)
+		flat = target
+	else:
+		if pose == &"flight":
+			velocity.y = 0.0
+			flat = flat.limit_length(target.length())
+			_trails.clear()
+		velocity.y = 0.0 if grounded else velocity.y - gravity * dt
+
+	if _recoil > 0.0:
+		_recoil -= dt
+		flat = flat.move_toward(Vector3.ZERO, 9.5 * dt)
+	else:
+		if grounded and flat.length() > run_speed * 0.72 and (
+				target.is_zero_approx() or flat.normalized().dot(target.normalized()) < -0.6):
+			_braking = true
+		if not grounded or flat.dot(target) > 0.0:
+			_braking = false
+		if _braking:
+			flat = flat.move_toward(Vector3.ZERO, braking * dt)
+			_braking = not flat.is_zero_approx()
+		else:
+			flat = flat.move_toward(target, (acceleration if grounded else 8.0) * dt)
+		if not target.is_zero_approx() and not _braking:
+			turn = _face_direction(target, dt)
+	velocity.x = flat.x
+	velocity.z = flat.z
+	var fall_speed := -velocity.y
+	move_and_slide()
+	var change := get_position_delta()
+	speed = Vector2(change.x, change.z).length() / dt
+	var resting := is_on_floor() and target.is_zero_approx() and pose == &"idle"
+	_idle = _idle + dt if resting and not reaction.active else 0.0
+	if is_on_ceiling():
+		_flight_left = 0.0
+		flying = false
+		_trails.clear()
+	# Travel and steering use the normal ground controller. The strike clock
+	# always advances at authored speed, even while braking or against a wall.
+	if moving_attack != &"":
+		if is_on_floor():
+			motion.tick(moving_attack, dt, 1.0, turn, 0.067)
+			_tail_contact(motion.MOVING_ATTACKS[moving_attack])
+			return
+		_trails.clear()
+	if flying and not is_on_floor():
+		pose = &"flight"
+	elif not is_on_floor():
+		pose = &"jump" if velocity.y > 0.0 else &"fall"
+		_airborne = true
+	elif _airborne:
+		_touch_down(fall_speed)
+		pose = &"land"
+	elif _recoil > 0.0:
+		pose = &"hurt"
+	elif _braking or (pose == &"skid" and speed < 0.04 and not is_on_wall() and not motion.finished()):
+		pose = &"skid"
+	elif not target.is_zero_approx():
+		# Very brief compression over moving feet. Input and travel always stay live.
+		if pose != &"land" or motion.seconds >= 1.0/30.0 - 0.00001:
+			pose = _gait(speed)
+	elif Input.is_action_just_pressed("celebrate"):
+		pose = &"celebrate"
+	elif _idle > GLANCE_DELAY:
+		pose = &"idle_fidget"
+	elif pose in [&"hurt", &"celebrate", &"idle_fidget", &"land", &"ground_pound_land", &"somersault_land",
+			&"roll", &"tail_whip", &"skid"] and not motion.finished():
+		pass
+	else:
+		pose = &"walk" if speed > 0.05 else &"idle"
+
+	var rate := 1.0
+	var start := 0.0
+	var fade := 0.10
+	if pose in [&"run", &"walk"]:
+		rate = speed / (run_speed if pose == &"run" else walk_speed)
+		if motion.clip in [&"walk", &"run"]:
+			start = motion.seconds / motion.duration(motion.clip) * motion.duration(pose)
+		elif motion.clip in motion.MOVING_ATTACKS:
+			# Catch the left support foot on walk frame 8 or run frame 3.
+			start = (7.0 if pose == &"walk" else 2.0) / 30.0
+			fade = 0.067
+		elif motion.clip in [&"land", &"ground_pound_land", &"somersault_land", &"roll"]:
+			start = 2.0/30.0
+			fade = 0.055
+		elif motion.clip == &"skid":
+			start = 4.0/30.0
+		else:
+			start = 5.0/30.0 if pose == &"walk" else 2.0/30.0
+	elif pose == &"land":
+		fade = 0.025
+	elif pose == &"flight" or motion.clip == &"flight":
+		fade = 0.067
+	elif pose in [&"jump", &"hurt", &"skid"]:
+		fade = 0.05
+	motion.tick(pose, dt, rate, turn, fade, start)
+	if pose == &"flight":
+		_trails.trace(motion.skeleton, 0.72, collision_mask)
+	if is_on_floor():
+		motion.clear_floor()
+
+func _face_direction(direction: Vector3, dt: float, rate := 15.0) -> float:
+	var next := rotate_toward(_heading, atan2(direction.x, direction.z), rate * dt)
+	var turn := angle_difference(_heading, next)
+	_heading = next
+	model.rotation.y = next
+	return turn
+
+func _crouch(dt: float, aim: Vector3, centered: bool) -> void:
+	_idle = 0.0
+	_braking = false
+	var turn := 0.0
+	var crawling := false
+	var stepping: bool = motion.clip in motion.CROUCH_TURNS
+	var low: bool = stepping or motion.clip == &"crouch" or (
+			motion.clip == &"crouch_down" and motion.finished())
+	if is_on_floor():
+		# Only a centered stick during this crouch unlocks travel. A held
+		# direction can turn Pip while her original momentum runs out.
+		if centered:
+			_crawl_ready = true
+		elif not aim.is_zero_approx():
+			crawling = _crawl_ready
+			var pivot := low and not crawling and speed < 0.04
+			turn = _face_direction(aim, dt, CROUCH_TURN_RATE if pivot else 15.0)
+		velocity.y = 0.0
+		if crawling:
+			velocity = aim * crawl_speed
+		elif motion.clip == &"crawl":
+			velocity = Vector3.ZERO
+		else:
+			velocity = velocity.move_toward(Vector3.ZERO, run_speed * dt / CROUCH_STOP)
+	else:
+		velocity.y -= gravity * dt
+	if crawling:
+		_move_extended(dt, CRAWL_REACH, crawl_speed, true)
+	else:
+		move_and_slide()
+		var change := get_position_delta()
+		speed = Vector2(change.x, change.z).length() / dt
+	if not is_on_floor():
+		_airborne = true
+	elif _airborne:
+		# Safe landing at any height. Reset the jump and emit only soft dust.
+		_touch_down(0.0)
+
+	if crawling and is_on_floor():
+		var rate: float = speed * motion.duration(&"crawl") / CRAWL_STRIDE
+		motion.tick(&"crawl", dt, rate, turn, 0.15)
+	elif motion.clip in [&"crawl", &"tail_sweep"]:
+		motion.tick(&"crouch", dt, 1.0, turn, 0.15)
+	elif low and is_on_floor() and speed < 0.04 and (stepping or not is_zero_approx(turn)):
+		_crouch_turn(dt, turn)
+	elif low:
+		# Frame 10 of the dip already showed the first pose of the loop.
+		motion.tick(&"crouch", dt, 1.0, turn, 0.0, dt)
+	else:
+		motion.tick(&"crouch_down", dt, 1.0, turn, 0.065)
+	if is_on_floor():
+		motion.clear_floor()
+
+func _crouch_turn(dt: float, turn: float) -> void:
+	# Both loops plant on frames 1 and 7. Rotation belongs to the controller,
+	# so on release only the current half of the animation advances.
+	var step: float = motion.duration(&"crouch_turn_left") * 0.5
+	if is_zero_approx(turn):
+		var plant := step if motion.seconds < step else 2.0 * step
+		if is_zero_approx(motion.seconds) or is_equal_approx(motion.seconds, step):
+			motion.tick(&"crouch", dt, 1.0, 0.0, 0.083)
+		else:
+			motion.tick(motion.clip, dt, minf(1.0, (plant - motion.seconds) / dt), 0.0, 0.0)
+		return
+	var pose := &"crouch_turn_left" if turn > 0.0 else &"crouch_turn_right"
+	var start := 0.0 if turn > 0.0 else step
+	if motion.clip in motion.CROUCH_TURNS:
+		start = motion.seconds
+	motion.tick(pose, dt, 1.0, turn, 0.067, start + dt)
+
+func _somersault(dt: float, aim: Vector3) -> void:
+	var turn := 0.0
+	if motion.clip != &"somersault":
+		_burst(_jump_dust)
+		_somersault_heading = _heading
+		_idle = 0.0
+		_braking = false
+		_buffer = 0.0
+		_jump_spent = true
+		_airborne = true
+		# Match the airborne clip on level ground, with the inversion at the apex.
+		velocity.y = gravity * motion.duration(&"somersault") * 0.5
+	else:
+		velocity.y -= gravity * dt
+		if not aim.is_zero_approx():
+			# Steer the back within a cone around the original launch direction.
+			# A neutral stick keeps the last heading, even if the camera orbits.
+			var sideways := aim.dot(Vector3.LEFT.rotated(Vector3.UP, _somersault_heading))
+			var desired := _somersault_heading + SOMERSAULT_TURN * sideways
+			var next := rotate_toward(_heading, desired, SOMERSAULT_TURN_RATE * dt)
+			turn = angle_difference(_heading, next)
+			_heading = next
+			model.rotation.y = next
+	velocity.x = -model.basis.z.x * somersault_speed
+	velocity.z = -model.basis.z.z * somersault_speed
+	var fall_speed := -velocity.y
+	move_and_slide()
+	var change := get_position_delta()
+	speed = Vector2(change.x, change.z).length() / dt
+	if is_on_floor():
+		velocity = Vector3.ZERO
+		speed = 0.0
+		_touch_down(fall_speed)
+		motion.seek_clip(&"somersault_land", 0.0)
+	elif is_on_ceiling():
+		motion.tick(&"fall", dt, 1.0, turn, 0.1)
+	else:
+		motion.tick(&"somersault", dt, 1.0, turn, 0.05)
+
+func _crawl_supported(offset: Vector3) -> bool:
+	# Probe under the next pivot, before the rounded capsule can roll over the lip.
+	var floor_normal := get_floor_normal()
+	var point := global_position + offset
+	point.y -= floor_normal.dot(offset) / floor_normal.y
+	var snap := Vector3.UP * floor_snap_length
+	var ray := PhysicsRayQueryParameters3D.create(point + snap, point - snap, collision_mask, [get_rid()])
+	var hit := get_world_3d().direct_space_state.intersect_ray(ray)
+	return not hit.is_empty() and hit.normal.y >= cos(floor_max_angle)
+
+func _guard_crawl(dt: float) -> void:
+	if _crawl_supported(velocity * dt):
+		return
+	# Keep the supported part of diagonal input along a platform edge.
+	if velocity.x != 0.0 and velocity.z != 0.0:
+		if _crawl_supported(Vector3.RIGHT * velocity.x * dt):
+			velocity.z = 0.0
+			return
+		if _crawl_supported(Vector3.BACK * velocity.z * dt):
+			velocity.x = 0.0
+			return
+	velocity = Vector3.ZERO
+
+func _move_extended(dt: float, extension: float, push_speed: float, guard_edge := false) -> void:
+	# Sweep ahead with the existing capsule so the head and paws clear walls.
+	var start := global_position
+	var reach := model.basis.z * extension
+	var flat := Vector3(velocity.x, 0.0, velocity.z)
+	var wall := move_and_collide(reach + flat * dt, true)
+	if wall and absf(wall.get_normal().y) < 0.01:
+		var normal := wall.get_normal()
+		var clearance := (wall.get_travel() - reach).dot(-normal)
+		# Ignore sub-millimeter sweep noise so stationary paws stay planted.
+		if absf(clearance) < 2.0 * safe_margin:
+			clearance = 0.0
+		if clearance < 0.0:
+			# Give Pip space to unfold if she starts right against the wall.
+			var push := normal * minf(-clearance, push_speed * dt)
+			if not guard_edge or _crawl_supported(push):
+				move_and_collide(push)
+		velocity = velocity.slide(normal) - normal * maxf(0.0, clearance / dt)
+	if guard_edge:
+		_guard_crawl(dt)
+	move_and_slide()
+	var change := global_position - start
+	speed = Vector2(change.x, change.z).length() / dt
+
+func _dive(dt: float) -> void:
+	if motion.clip != &"dive":
+		_hit.clear()
+		if is_on_floor():
+			_burst(_jump_dust)
+		_buffer = 0.0
+		_airborne = true
+		velocity = model.basis.z * dive_speed
+		# Time the arc to reach the last pose at runway height. Longer drops hold it.
+		velocity.y = gravity * motion.duration(&"dive") * 0.5
+	else:
+		velocity.y -= gravity * dt
+	var fall_speed := -velocity.y
+	_move_extended(dt, DIVE_REACH, dive_speed)
+	if is_on_floor():
+		# Both paws reach the floor 26 cm ahead of the pivot on roll frame 1.
+		_touch_down(fall_speed, 0.26)
+		motion.seek_clip(&"roll", 0.0)
+	else:
+		motion.tick(&"dive", dt, 1.0, 0.0, 0.05)
+	if fall_speed > 0.00001:
+		# The last dive and first roll poses match. Enlarge only on contact.
+		_face.radius = 0.31 if is_on_floor() else 0.245
+		var center := _bone_point("Head_2", Vector3(0, 0.16, -0.14))
+		_check_hit(_face, Transform3D(Basis.IDENTITY, center), &"dive", dive_damage)
+
+func _roll(dt: float, target: Vector3) -> void:
+	velocity.y = 0.0
+	if motion.seconds >= ROLL_BRAKE - 0.00001:
+		var forward := model.basis.z
+		var exit_speed := maxf(0.0, target.dot(forward))
+		velocity = velocity.lerp(forward * exit_speed, minf(1.0, dt / (ROLL_PLANT - motion.seconds)))
+	_move_extended(dt, DIVE_REACH, dive_speed)
+	if is_on_floor():
+		motion.tick(&"roll", dt, 1.0, 0.0, 0.0)
+		# Follow the tucked trunk through the inversion, excluding the fanned tails.
+		var hips := _bone_point("Pelvis")
+		var neck := _bone_point("Head_2")
+		var axis := neck - hips
+		_torso.height = axis.length() + 2.0 * _torso.radius
+		var orientation := Basis(Quaternion(Vector3.UP, axis.normalized()))
+		_check_hit(_torso, Transform3D(orientation, (hips + neck) * 0.5), &"roll", roll_damage)
+	else:
+		_airborne = true
+		motion.tick(&"fall", dt, 1.0, 0.0, 0.1)
+
+func _tail_attack(dt: float, clip: StringName) -> void:
+	# The crouching spin pivots in place. Only a whip from rest lunges.
+	var previous: float = motion.seconds if motion.clip == clip else 0.0
+	motion.tick(clip, dt, 1.0, 0.0, 0.05)
+	velocity = Vector3.ZERO
+	if clip == &"tail_whip":
+		var advance := (smoothstep(WHIP_PUSH, WHIP_PLANT, motion.seconds)
+				- smoothstep(WHIP_PUSH, WHIP_PLANT, previous))
+		velocity = model.basis.z * (advance * tail_whip_distance / dt)
+	move_and_slide()
+	speed = get_position_delta().length() / dt
+	if not is_on_floor():
+		_trails.clear()
+		_airborne = true
+		motion.tick(&"fall", dt, 1.0, 0.0, 0.1)
+		return
+	_tail_contact(clip)
+
+func _tail_contact(clip: StringName) -> void:
+	motion.clear_floor()
+	if motion.seconds >= WHIP_RECOVER - 0.00001:
+		_trails.clear()
+	elif motion.seconds >= WHIP_PUSH:
+		var strength := 1.0 - smoothstep(WHIP_HIT_END, WHIP_RECOVER, motion.seconds)
+		_trails.trace(motion.skeleton, strength, collision_mask)
+	if motion.seconds >= WHIP_HIT_START - 0.00001 and motion.seconds <= WHIP_HIT_END + 0.00001:
+		var low := clip == &"tail_sweep"
+		# Follow the arc horizontally. Flat caps keep the enlarged whip above ankle height.
+		_band.radius = 0.36 if low else 0.40
+		_band.height = SWEEP_HEIGHT if low else 0.62
+		for bone in ["Tail04.L", "Tail04.R"]:
+			var center := global_position.lerp(_bone_point(bone), 0.8 if low else 0.9)
+			center.y = global_position.y + _band.height * 0.5 + (0.0 if low else SWEEP_HEIGHT)
+			_check_hit(_band, Transform3D(Basis.IDENTITY, center), clip,
+					tail_sweep_damage if low else tail_whip_damage)
+
+func _bone_point(bone: String, offset := Vector3.ZERO) -> Vector3:
+	var skeleton: Skeleton3D = motion.skeleton
+	return skeleton.to_global(skeleton.get_bone_global_pose(skeleton.find_bone(bone)) * offset)
+
+func _check_hit(shape: Shape3D, placement: Transform3D, attack: StringName, damage: int) -> void:
+	var space := get_world_3d().direct_space_state
+	_strike.shape = shape
+	_strike.transform = placement
+	for contact in space.intersect_shape(_strike):
+		var target: CollisionObject3D = contact.collider
+		if _hit.has(contact.collider_id) or not is_instance_valid(target):
+			continue
+		# A character pivot can lie on the floor. Sight the actual hurtbox
+		# so the floor under a grounded target never blocks the attack.
+		var owner_id := target.shape_find_owner(contact.shape)
+		var center := target.to_global(target.shape_owner_get_transform(owner_id).origin)
+		var ray := PhysicsRayQueryParameters3D.create(global_position + Vector3.UP * 0.55,
+				center, collision_mask, [target.get_rid()])
+		if not space.intersect_ray(ray).is_empty():
+			continue
+		_hit[contact.collider_id] = true
+		attack_hit.emit(target, attack, damage)
+		if attack == &"tail_whip":
+			tail_whip_hit.emit(target)
+		if damage > 0 and is_instance_valid(target) and target.has_method("take_damage"):
+			target.take_damage(damage)
+
+func _ground_pound(dt: float) -> void:
+	# Stop over the chosen spot. Hold the last air pose on longer drops.
+	motion.tick(&"ground_pound", dt, 1.0, 0.0, 0.05)
+	_recoil = 0.0
+	velocity = Vector3.ZERO
+	speed = 0.0
+	if motion.seconds < POUND_DROP - 0.00001:
+		return
+	velocity.y = -POUND_SPEED
+	move_and_slide()
+	if is_on_floor():
+		velocity = Vector3.ZERO
+		_touch_down(POUND_SPEED)
+		motion.seek_clip(&"ground_pound_land", 0.0)
+		# Match the course's shock ring at full spread.
+		_band.radius = 1.14
+		_band.height = 0.36
+		var center := global_position + Vector3.UP * 0.18
+		_check_hit(_band, Transform3D(Basis.IDENTITY, center), &"ground_pound", ground_pound_damage)
+
+func _gait(travel_speed: float) -> StringName:
+	if travel_speed < 0.04:
+		return &"idle"
+	var running: bool = motion.clip in [&"run", &"tail_sweep_run", &"tail_whip_run"]
+	var threshold := lerpf(walk_speed, run_speed, 0.25 if running else 0.4)
+	return &"run" if travel_speed > threshold else &"walk"

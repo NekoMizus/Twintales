@@ -1,0 +1,17 @@
+[gd_resource type="ShaderMaterial" format=3 uid="uid://cv77n10qk16cv"]
+
+[ext_resource type="Shader" uid="uid://bdoc4tna7um0p" path="res://pip/coat.gdshader" id="1"]
+[ext_resource type="Texture2D" uid="uid://dfgp3f631rubg" path="res://pip/Coat.png" id="2"]
+[ext_resource type="Texture2D" uid="uid://dpudujmitmwe1" path="res://pip/Features.png" id="3"]
+[ext_resource type="Texture2D" uid="uid://c3ap1iamgor0r" path="res://pip/Spots.svg" id="4"]
+
+[resource]
+render_priority = 0
+shader = ExtResource("1")
+shader_parameter/coat = ExtResource("2")
+shader_parameter/spots = ExtResource("4")
+shader_parameter/features = ExtResource("3")
+shader_parameter/head = false
+shader_parameter/lids_brows = Vector4(0, 0, 0, 0)
+shader_parameter/mouth = 0.0
+shader_parameter/gaze = Vector4(0, 0, 0, 0)

@@ -1,0 +1,98 @@
+[gd_scene load_steps=13 format=3]
+
+[ext_resource type="PackedScene" path="res://pip/Pip-v8.glb" id="model"]
+[ext_resource type="Script" path="res://pip/motion.gd" id="motion"]
+[ext_resource type="Script" path="res://pip/player.gd" id="driver"]
+[ext_resource type="Script" path="res://pip/brush_trails.gd" id="trails"]
+[ext_resource type="PackedScene" path="res://pip/SkidDust.tscn" id="dust"]
+
+[sub_resource type="CapsuleShape3D" id="capsule"]
+radius = 0.215
+height = 1.22
+
+[sub_resource type="AnimationNodeAnimation" id="previous"]
+animation = &"idle"
+
+[sub_resource type="AnimationNodeAnimation" id="live"]
+animation = &"idle"
+
+[sub_resource type="AnimationNodeTimeSeek" id="from"]
+
+[sub_resource type="AnimationNodeTimeSeek" id="to"]
+
+[sub_resource type="AnimationNodeBlend2" id="cross"]
+
+[sub_resource type="AnimationNodeBlendTree" id="graph"]
+nodes/Previous/node = SubResource("previous")
+nodes/Previous/position = Vector2(-540, 0)
+nodes/Live/node = SubResource("live")
+nodes/Live/position = Vector2(-540, 220)
+nodes/From/node = SubResource("from")
+nodes/From/position = Vector2(-280, 0)
+nodes/To/node = SubResource("to")
+nodes/To/position = Vector2(-280, 220)
+nodes/Cross/node = SubResource("cross")
+nodes/Cross/position = Vector2(0, 100)
+node_connections = [&"From", 0, &"Previous", &"To", 0, &"Live", &"Cross", 0, &"From", &"Cross", 1, &"To", &"output", 0, &"Cross"]
+
+[node name="Pip" type="CharacterBody3D"]
+collision_layer = 2
+collision_mask = 5
+floor_snap_length = 0.04
+safe_margin = 0.0005
+script = ExtResource("driver")
+
+[node name="Capsule" type="CollisionShape3D" parent="."]
+position = Vector3(0, 0.61, 0)
+shape = SubResource("capsule")
+
+[node name="Model" parent="." instance=ExtResource("model")]
+
+[node name="HeelDust" parent="Model" instance=ExtResource("dust")]
+position = Vector3(0.16, 0.035, 0.08)
+direction = Vector3(1, 0.34, -0.28)
+
+[node name="ToeDust" parent="Model" instance=ExtResource("dust")]
+position = Vector3(-0.16, 0.035, -0.12)
+direction = Vector3(-1, 0.4, -0.46)
+
+[node name="JumpDust" parent="." instance=ExtResource("dust")]
+top_level = true
+visible = false
+amount = 6
+lifetime = 0.34
+one_shot = true
+explosiveness = 1.0
+use_fixed_seed = true
+seed = 15
+spread = 180.0
+flatness = 1.0
+gravity = Vector3(0, 6, 0)
+initial_velocity_min = 2.0
+initial_velocity_max = 3.0
+scale_amount_min = 0.62
+scale_amount_max = 0.87
+
+[node name="LandDust" parent="." instance=ExtResource("dust")]
+top_level = true
+visible = false
+amount = 10
+lifetime = 0.4
+one_shot = true
+explosiveness = 1.0
+use_fixed_seed = true
+seed = 14
+spread = 180.0
+flatness = 1.0
+gravity = Vector3(0, 4, 0)
+
+[node name="Motion" type="AnimationTree" parent="."]
+root_node = NodePath("../Model")
+anim_player = NodePath("../Model/AnimationPlayer")
+tree_root = SubResource("graph")
+callback_mode_process = 2
+script = ExtResource("motion")
+
+[node name="BrushTrails" type="MeshInstance3D" parent="."]
+cast_shadow = 0
+script = ExtResource("trails")

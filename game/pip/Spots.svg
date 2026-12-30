@@ -1,0 +1,106 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+  <title>Pip • black fur coverage</title>
+  <defs>
+    <!-- Keep a little of the warm base under dark lids and expression lines. -->
+    <radialGradient id="eyeShade" gradientUnits="userSpaceOnUse" cx="56" cy="40" r="18">
+      <stop offset="0" stop-color="#dedede"/>
+      <stop offset="0.5" stop-color="#ededed"/>
+      <stop offset="1" stop-color="#ffffff"/>
+    </radialGradient>
+  </defs>
+  <rect width="256" height="256" fill="black"/>
+  <g fill="white">
+    <!-- Back of the head, in Coat coordinates. Leave the swept center tuft clear. -->
+    <g id="nape">
+      <path d="M202 32 Q208 31 209 26 C210 21 215 23 217 16
+               Q219 18 218 22 Q225 20 224 26 Q224 29 228 28
+               Q226 32 221 31 C219 39 213 34 208 40 L209 35
+               Q205 36 202 32Z"/>
+      <path d="M222 15 Q222 11 227 12 Q229 17 224 18 Q222 18 222 15Z
+               M205 17 Q202 12 209 10 Q213 14 210 17 L206 20Z
+               M201 22 Q205 20 204 25 Q200 27 201 22Z
+               M218 40 Q223 36 224 41 C223 45 218 44 218 40Z"/>
+      <path d="M178 30 C182 31 183 27 190 28 Q188 30 189 32
+               C194 35 187 40 183 37 Q179 38 176 35 Q180 35 178 30Z
+               M190 42 Q191 37 196 40 Q194 46 190 42Z
+               M180 23 Q182 19 186 21 Q186 25 180 23Z"/>
+    </g>
+
+    <!-- Right side of the face. Follow the cream muzzle below the eye. -->
+    <g id="face">
+      <path fill="url(#eyeShade)" d="M33 13 Q46 9 53 15 Q66 16 71 8
+               Q69 17 76 22 L71 22 Q76 28 69 33
+               Q68 37 72 39 L70 39 Q69 43 74 46
+               C65 45 63 51 55 49 Q47 46 43 49
+               L38 51 L39 53 L33 56 L35 66
+               Q39 67 41 71 L35 69 Q33 73 28 74 L29 70
+               Q24 71 21 67 Q27 68 23 62
+               Q16 62 13 57 Q21 60 24 56
+               Q19 55 21 52 Q17 55 7 57 L5 45 L10 31
+               L25 30 L30 24Z"/>
+      <path d="M10 62 Q15 58 17 64 Q14 68 9 65Z
+               M39 73 Q43 71 45 74 Q43 78 39 73Z"/>
+      <!-- Wrap the upper cheek and temple around the side seam. -->
+      <path d="M242 9 L255 13 L255 37 L245 35
+               Q243 31 236 33 L239 29 Q231 28 235 23
+               Q239 19 232 16 Q237 15 241 17Z"/>
+      <path d="M228 20 Q230 17 233 21 Q232 25 228 20Z
+               M229 37 Q230 32 235 35 Q235 41 229 37Z"/>
+    </g>
+
+    <!-- Each brush reuses the same UVs. Shift the mask only, by 64 texels per column. -->
+    <g id="outer-left" transform="translate(3 4)">
+      <path d="M19 118 Q21 115 24 115 C21 109 26 104 32 105
+               Q35 100 40 101 Q37 103 38 107 C44 110 41 117 35 119
+               Q34 123 30 125 L30 121 Q25 123 23 118Z"/>
+      <path d="M15 111 Q16 106 20 107 Q22 112 17 113Z
+               M34 122 Q37 117 40 119 C41 125 37 126 34 122Z
+               M27 96 Q31 91 36 94 Q36 101 28 100Z"/>
+      <path d="M20 140 C26 139 24 133 30 134 Q33 139 29 142
+               Q30 147 23 148 Q19 145 20 140Z"/>
+    </g>
+    <g id="outer-right" transform="translate(64 0)">
+      <path d="M16 124 Q19 118 25 119 C26 112 31 116 35 110
+               L35 115 Q41 113 40 120 C39 125 32 123 30 129
+               Q28 128 27 124 Q21 128 22 123Z"/>
+      <path d="M34 101 Q38 99 39 95 Q43 99 41 101 C43 104 40 106 37 106
+               Q37 104 34 105 Q32 103 34 101Z
+               M37 110 Q40 106 43 109 Q43 114 39 113Z
+               M37 127 Q40 123 44 126 Q44 132 38 131Z
+               M24 111 Q22 107 26 105 Q31 105 29 110Z
+               M37 137 Q36 133 41 132 Q44 137 37 137Z"/>
+      <path d="M26 151 Q26 142 34 143 Q39 140 42 145 L40 146
+               Q42 153 34 153 L30 157 Q31 153 26 151Z"/>
+    </g>
+    <g id="center-and-inner-left" transform="translate(128 0)">
+      <path d="M15 120 Q21 119 20 113 Q24 106 31 110 Q35 107 36 104
+               Q40 111 34 116 Q35 122 28 122 Q24 127 21 126
+               L22 122Z"/>
+      <path d="M36 125 Q40 117 44 121 Q45 126 40 128Z
+               M36 95 Q37 89 43 88 L43 92 Q50 89 49 95 Q42 95 41 99Z
+               M14 132 C17 128 20 129 20 133 Q18 137 14 132Z"/>
+      <path d="M21 144 Q20 139 26 138 C30 130 39 135 39 140 L35 139
+               Q37 146 30 149 Q26 147 23 151Z"/>
+    </g>
+    <g id="inner-right" transform="translate(192 0)">
+      <path d="M23 101 C28 103 33 95 38 95 L36 100 Q43 102 40 109
+               Q36 109 33 113 C28 119 24 111 18 114 L22 110Z"/>
+      <path d="M14 121 Q19 116 22 121 Q21 126 17 126Z
+               M30 124 Q28 120 33 119 Q38 121 34 126Z"/>
+      <path d="M17 135 Q22 135 26 130 Q33 128 32 136
+               Q39 134 41 140 Q35 140 35 145 Q26 151 23 143 L20 144Z
+               M32 153 Q33 148 38 150 Q41 156 35 157Z"/>
+    </g>
+
+    <!-- Paw and thumb islands. The long lobe reaches back toward the cuff. -->
+    <g id="left-paw" transform="translate(40 18)">
+      <path d="M12 176 L37 176 L37 217 L21 217 Q22 210 25 206
+               Q21 203 13 204 Q16 199 12 196 L12 193
+               C6 195 9 188 3 187 Q7 184 11 186Z"/>
+      <path d="M6 196 Q9 192 11 197 Q10 201 6 199Z
+               M8 181 Q9 178 12 180 Q12 183 8 183Z"/>
+      <path d="M113 172 L134 172 L134 191 L121 191
+               Q120 187 115 186 L115 182 Q117 180 113 178Z"/>
+    </g>
+  </g>
+</svg>

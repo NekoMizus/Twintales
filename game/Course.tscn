@@ -1,0 +1,40 @@
+[gd_scene format=3 uid="uid://biw55uao6unk7"]
+
+[ext_resource type="Script" uid="uid://dbstglbqt22ae" path="res://course.gd" id="course"]
+[ext_resource type="PackedScene" path="res://pip/Pip.tscn" id="pip"]
+[ext_resource type="PackedScene" path="res://rat/Rat.tscn" id="rat"]
+
+[sub_resource type="ProceduralSkyMaterial" id="sky"]
+sky_top_color = Color(0.44, 0.5, 0.8, 1)
+sky_horizon_color = Color(1, 0.874, 0.818, 1)
+sky_curve = 0.24
+ground_bottom_color = Color(0.49, 0.43, 0.69, 1)
+ground_horizon_color = Color(1, 0.874, 0.818, 1)
+
+[sub_resource type="Sky" id="dome"]
+sky_material = SubResource("sky")
+
+[sub_resource type="Environment" id="studio"]
+background_mode = 2
+sky = SubResource("dome")
+
+[node name="Course" type="Node3D" unique_id=406116726]
+process_physics_priority = 1
+script = ExtResource("course")
+recenter_duration = 0.3
+
+[node name="Studio" type="WorldEnvironment" parent="." unique_id=38005160]
+environment = SubResource("studio")
+
+[node name="Pip" parent="." unique_id=2060563810 instance=ExtResource("pip")]
+tail_count = 3
+run_speed = 5.8
+dive_speed = 7.0
+somersault_speed = 2.0
+
+[node name="Camera" type="Camera3D" parent="." unique_id=32055557]
+current = true
+
+[node name="Rat" parent="." unique_id=74849244 node_paths=PackedStringArray("player") instance=ExtResource("rat")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.22, 0, -3.35)
+player = NodePath("../Pip")
