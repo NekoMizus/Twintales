@@ -1,0 +1,68 @@
+"""Rebake the sprite and export the billboard from the project root.
+
+blender -b art/Apple.blend --python-exit-code 1 -P tools/export_apple.py
+"""
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+import bpy
+
+output = Path(__file__).resolve().parents[1] / "game/apple"
+source = bpy.data.scenes["Turntable"]
+billboard = bpy.data.scenes["Billboard"]
+card = billboard.objects["Card"]
+
+
+def bake_turn():
+    """Pack Blender's bottom-up pixels into four rows, frame one at top left."""
+    bpy.context.window.scene = source
+    size = 64
+    columns = 4
+    width = columns * size
+    pixels = [0.0] * (width * width * 4)
+    with TemporaryDirectory() as folder:
+        for index in range(columns * columns):
+            source.frame_set(index + 1)
+            source.render.filepath = str(Path(folder) / f"{index}.png")
+            bpy.ops.render.render(scene=source.name, write_still=True)
+            image = bpy.data.images.load(source.render.filepath)
+            if tuple(image.size) != (size, size):
+                raise ValueError("Render each apple at 64 × 64 pixels")
+            frame = image.pixels[:]
+            bpy.data.images.remove(image)
+            if index == 0:
+                first_frame = frame
+            elif index == 8 and frame == first_frame:
+                raise ValueError("The apple looks identical after half a turn. Check Turntable playback.")
+            x = (index % columns) * size
+            y = (columns - 1 - index // columns) * size
+            for row in range(size):
+                start = 4 * ((y + row) * width + x)
+                offset = 4 * row * size
+                pixels[start:start + 4 * size] = frame[offset:offset + 4 * size]
+
+    atlas = bpy.data.images.new("Bake", width, width, alpha=True)
+    atlas.pixels[:] = pixels
+    atlas.filepath_raw = str(output / "Turn.png")
+    atlas.file_format = "PNG"
+    atlas.save()
+    bpy.data.images.remove(atlas)
+
+
+output.mkdir(exist_ok=True)
+bake_turn()
+# The camera constraint and animated UV material are preview-only.
+# Godot applies the equivalent camera transform and frame selection in a shader.
+bpy.context.window.scene = billboard
+card.constraints.clear()
+bpy.ops.object.select_all(action="DESELECT")
+card.select_set(True)
+bpy.context.view_layer.objects.active = card
+bpy.ops.export_scene.gltf(
+    filepath=str(output / "Apple.glb"),
+    export_format="GLB",
+    use_selection=True,
+    use_active_scene=True,
+    export_materials="NONE",
+    export_animations=False,
+)

@@ -1,0 +1,24 @@
+shader_type spatial;
+render_mode unshaded;
+
+uniform sampler2D frames : source_color, filter_linear, repeat_disable;
+
+void vertex() {
+	// Keep the card's center and size while aligning its axes to the screen.
+	MODELVIEW_MATRIX = mat4(
+		vec4(length(MODEL_MATRIX[0].xyz), 0.0, 0.0, 0.0),
+		vec4(0.0, length(MODEL_MATRIX[1].xyz), 0.0, 0.0),
+		vec4(0.0, 0.0, 1.0, 0.0),
+		MODELVIEW_MATRIX[3]
+	);
+
+	float frame = mod(floor(TIME * 10.0), 16.0);
+	UV = (UV + vec2(mod(frame, 4.0), floor(frame / 4.0))) / 4.0;
+}
+
+void fragment() {
+	vec4 apple = texture(frames, UV);
+	ALBEDO = apple.rgb;
+	ALPHA = apple.a;
+	ALPHA_SCISSOR_THRESHOLD = 0.5;
+}

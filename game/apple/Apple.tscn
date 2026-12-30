@@ -1,0 +1,15 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://apple/Apple.glb" id="model"]
+[ext_resource type="Shader" path="res://apple/turn.gdshader" id="turn"]
+[ext_resource type="Texture2D" path="res://apple/Turn.png" id="frames"]
+
+[sub_resource type="ShaderMaterial" id="apple"]
+shader = ExtResource("turn")
+shader_parameter/frames = ExtResource("frames")
+
+[node name="Apple" instance=ExtResource("model")]
+
+[node name="Card" parent="." index="0"]
+material_override = SubResource("apple")
+cast_shadow = 0
