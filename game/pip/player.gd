@@ -75,7 +75,7 @@ const KICK_HIT_END := 9.0 / 30.0
 @export_group("Air Kick", "air_kick_")
 ## Total rise during the flip. Zero holds the starting height, even on descent.
 @export_range(0.0, 2.0, 0.01, "or_greater", "suffix:m") var air_kick_height := 0.25
-## Total travel in the direction Pip faces when the kick starts. Zero holds her horizontal position.
+## Extra travel in the direction Pip faces. Zero keeps just her existing momentum.
 @export_range(0.0, 2.0, 0.01, "or_greater", "suffix:m") var air_kick_forward_distance := 0.08
 
 @export_group("Attack Damage")
@@ -782,13 +782,20 @@ func _air_kick(dt: float) -> void:
 		_dive_held = false
 		_trails.clear()
 		_hit.clear()
-	# Replace momentum and gravity for exactly the length of the in-place action.
+	# The flip suspends gravity. Add its travel without building up speed each tick.
+	var drift := Vector3(velocity.x, 0, velocity.z)
 	motion.tick(&"air_kick", dt, 1.0, 0.0, 0.05, dt)
 	var duration: float = motion.duration(&"air_kick")
 	var advance := smoothstep(0.0, duration, motion.seconds) - smoothstep(0.0, duration, previous)
 	var travel := Vector3.UP * air_kick_height + model.basis.z * air_kick_forward_distance
-	velocity = travel * (advance / dt)
+	velocity = drift + travel * (advance / dt)
 	move_and_slide()
+	# Keep the slide along a wall without restoring momentum into it.
+	for i in get_slide_collision_count():
+		var normal := get_slide_collision(i).get_normal()
+		if drift.dot(normal) < 0.0:
+			drift = drift.slide(normal)
+	velocity = Vector3(drift.x, 0, drift.z)
 	var change := get_position_delta()
 	speed = Vector2(change.x, change.z).length() / dt
 	if is_on_floor():
@@ -797,9 +804,6 @@ func _air_kick(dt: float) -> void:
 	elif motion.seconds >= KICK_HIT_START - 0.00001 and motion.seconds <= KICK_HIT_END + 0.00001:
 		var center := _bone_point("Foot.L", Vector3(-0.005, 0.018, -0.11))
 		_check_hit(_shoe, Transform3D(Basis.IDENTITY, center), &"air_kick", air_kick_damage)
-	if motion.finished():
-		velocity = Vector3.ZERO
-		speed = 0.0
 
 func _tail_attack(dt: float, clip: StringName) -> void:
 	# The crouching spin pivots in place. Only a whip from rest lunges.

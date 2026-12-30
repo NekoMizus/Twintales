@@ -875,16 +875,17 @@ func air_kick() -> void:
 	var defaults := Vector2(p.air_kick_forward_distance, p.air_kick_height)
 	var ticks := roundi(m.duration(&"air_kick") * 60.)
 	for travel in [defaults, Vector2.ZERO, Vector2(.42, 0), Vector2(0, .36)]:
-		await reset(Vector3(-1.2, 0, 1.5))
+		await reset(Vector3(0, 0, 1.5))
 		p.air_kick_forward_distance = travel.x
 		p.air_kick_height = travel.y
-		Input.action_press("right")
+		Input.action_press("forward")
 		await step(12)
 		await tap("jump")
 		await step(35 if travel.y == 0.0 else 8)
 		var start: Vector3 = p.position
 		var facing: Vector3 = p.model.basis.z
-		Input.action_release("right")
+		var drift := Vector3(p.velocity.x, 0, p.velocity.z)
+		Input.action_release("forward")
 		Input.action_press("back")
 		for i in ticks:
 			if i == 0 or i == 10:
@@ -893,15 +894,19 @@ func air_kick() -> void:
 				await step()
 			check(m.clip == "air_kick" and is_equal_approx(m.seconds, (i+1)/60.), "uninterrupted kick")
 			check(p.model.basis.z.is_equal_approx(facing), "kick direction locked")
+			check(is_equal_approx(p.velocity.z, drift.z), "kick preserves horizontal momentum")
 			if travel.x == 0.:
-				check(p.position.x == start.x and p.position.z == start.z, "no kick drift")
+				check(is_equal_approx(p.position.z, start.z + drift.z * m.seconds), "coast through kick")
 			if travel.y == 0.:
 				check(p.position.y == start.y, "kick holds height on descent")
-		var finish: Vector3 = start + facing * travel.x + Vector3.UP * travel.y
-		check(p.position.distance_to(finish) < .0001 and p.velocity.is_zero_approx(), "kick distance")
+		var finish: Vector3 = start + drift * m.seconds + facing * travel.x + Vector3.UP * travel.y
+		check(p.position.distance_to(finish) < .0001, "kick adds travel to existing momentum")
 		Input.action_release("back")
+		Input.action_press("forward")
 		await tap("attack")
+		Input.action_release("forward")
 		check(m.clip == "fall" and p.velocity.y < 0., "gravity resumes, no repeated lift")
+		check(is_equal_approx(p.velocity.z, drift.z), "keep full speed after kick")
 		await step(38)
 		await tap("jump")
 		await tap("attack")
@@ -929,18 +934,24 @@ func air_kick() -> void:
 	for i in 90:
 		if p.is_on_floor():
 			break
+		if m.clip == "air_kick":
+			check(is_equal_approx(p.velocity.z, p.somersault_speed), "kick carries backward momentum")
 		var landing := Vector3(p.position.x, 0, p.position.z)
 		check(level.camera.is_position_in_frustum(landing), "high kick keeps landing in view")
 		await step()
 	check(p.is_on_floor(), "land after high kick")
 
-	await reset(Vector3(1.46, 0, -2))
+	await reset(Vector3(.92, 0, -2))
 	Input.action_press("right")
+	Input.action_press("forward")
 	await step(10)
 	await tap("jump")
+	var along_wall: float = p.velocity.z
 	await tap("attack")
 	await step(ticks - 1)
-	check(m.clip == "air_kick" and p.position.x < 1.486, "wall blocks kick travel")
+	check(m.clip == "air_kick" and absf(p.position.x - 1.485) < .002, "wall blocks kick travel")
+	check(absf(p.velocity.x) < .001 and is_equal_approx(p.velocity.z, along_wall),
+			"kick keeps only momentum along the wall")
 
 func aerial_moves() -> void:
 	var requests := []
