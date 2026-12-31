@@ -4,14 +4,18 @@
 [ext_resource type="PackedScene" path="res://meadow/Meadow.glb" id="landscape"]
 [ext_resource type="PackedScene" path="res://meadow/Apples.tscn" id="apples"]
 [ext_resource type="PackedScene" path="res://den/Den.tscn" id="den"]
+[ext_resource type="PackedScene" path="res://orchard/Windmill.tscn" id="mill"]
 
 [node name="Meadow" node_paths=PackedStringArray("ground") instance=ExtResource("base")]
 ground = NodePath("Landscape/Turf")
-starting_pitch = 10.0
+starting_pitch = 5.0
 reset_height = -1.3
 
 [node name="Rat" parent="." index="3"]
 position = Vector3(-2.15, 0, -5.2)
+
+[node name="Camera" parent="." index="2"]
+far = 370.0
 
 [node name="Landscape" parent="." instance=ExtResource("landscape")]
 
@@ -21,7 +25,17 @@ position = Vector3(-2.15, 0, -5.2)
 position = Vector3(0, 0, -17.12)
 player = NodePath("../Pip")
 
+[node name="Windmill" parent="." node_paths=PackedStringArray("player") instance=ExtResource("mill")]
+position = Vector3(-11, 0, -29.5)
+rotation = Vector3(0, 0.353, 0)
+player = NodePath("../Pip")
+
 [connection signal="restarted" from="." to="Apples" method="reset"]
 [connection signal="restarted" from="." to="Den" method="reset"]
 [connection signal="arrived" from="Den" to="." method="arrive_at"]
 [connection signal="passage_view" from="Den" to="." method="frame_passage"]
+[connection signal="restarted" from="." to="Windmill" method="reset"]
+[connection signal="arrived" from="Windmill" to="." method="arrive_at"]
+[connection signal="passage_view" from="Windmill" to="." method="frame_passage"]
+[connection signal="excursion" from="Windmill" to="." method="set_excursion"]
+[connection signal="counter_visible" from="Windmill" to="Apples/HUD" method="set_visible"]

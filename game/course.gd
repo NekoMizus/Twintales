@@ -29,6 +29,10 @@ var _mats: Array[ShaderMaterial] = []
 var _probe := SphereShape3D.new()
 var _passage_yaw := 0.0
 var _passage_freedom := 1.0
+var _excursion: Marker3D
+
+func set_excursion(spawn: Marker3D) -> void:
+	_excursion = spawn
 
 func _ready() -> void:
 	if ground:
@@ -111,8 +115,10 @@ func _respawn() -> void:
 	pip.camera_yaw = 0.0
 
 func _physics_process(dt: float) -> void:
-	if Input.is_action_just_pressed("reset"):
+	if Input.is_action_just_pressed("reset") or (_excursion and pip.is_defeated()):
 		restart()
+	elif _excursion and pip.position.y < reset_height:
+		arrive_at(_excursion)
 	elif pip.position.y < reset_height or pip.is_defeated():
 		_respawn()
 	if Input.is_action_just_pressed("distance"):

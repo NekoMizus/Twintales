@@ -117,6 +117,8 @@ var max_health: int:
 @onready var _jump_dust: CPUParticles3D = $JumpDust
 @onready var _land_dust: CPUParticles3D = $LandDust
 var camera_yaw := 0.0
+## A nearby readable object can consume a standing attack before combat starts.
+var inspect: Callable
 var shoulder_view := &""
 var _release_stick := Vector2.ZERO
 var _release_brake := false
@@ -426,6 +428,8 @@ func _move(dt: float) -> void:
 	var turn := 0.0
 	var pose: StringName = motion.clip
 	var attack := Input.is_action_just_pressed("attack") or Input.is_action_just_pressed("tail_whip")
+	if attack and grounded and inspect.is_valid():
+		attack = not inspect.call()
 	var crouch_held := Input.is_action_pressed("crouch")
 	if not crouch_held:
 		_dive_held = false

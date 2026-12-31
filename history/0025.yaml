@@ -1,0 +1,115 @@
+id: "0025"
+started_at: "2026-12-31T20:51:23.447Z"
+prompt: "Implement the plan."
+client: "Codex 0.180.0"
+provider: "openai"
+agents:
+  primary:
+    model: "gpt-6.3-astra"
+    reasoning_effort: "xhigh"
+  reviewer:
+    role: "Independent privacy review"
+    model: null
+    reasoning_effort: null
+    status: "skipped"
+    finding: null
+references:
+  skills_used:
+    - "python"
+    - "record-history"
+  hooks_observed: []
+  instruction_files_consulted:
+    - "AGENTS.md"
+    - "agents/01-brief.md"
+    - "agents/02-references.md"
+    - "agents/03-prop.md"
+    - "agents/03-world.md"
+    - "agents/04-topology.md"
+    - "agents/05-uv.md"
+    - "agents/06-paint.md"
+    - "agents/08-motion.md"
+    - "agents/09-collision.md"
+    - "agents/10-export.md"
+    - "agents/11-review.md"
+    - "agents/MODELS.md"
+    - "agents/notes/reference-index.md"
+    - "agents/notes/worlds.md"
+  mcp: []
+usage:
+  source: "Codex token_count events, cumulative totals minus prior turns"
+  scope: "Current turn through as_of, including repeated context. Cached input and reasoning output are subsets of input and output respectively. Later calls and the final response are excluded."
+  primary:
+    as_of: "2026-12-31T21:08:15.712Z"
+    input_tokens: 12530749
+    cached_input_tokens: 12432153
+    cache_write_input_tokens: 0
+    output_tokens: 40217
+    reasoning_output_tokens: 6309
+    total_tokens: 12570966
+  reviewer:
+    as_of: null
+    input_tokens: null
+    cached_input_tokens: null
+    cache_write_input_tokens: null
+    output_tokens: null
+    reasoning_output_tokens: null
+    total_tokens: null
+  combined:
+    input_tokens: 12530749
+    cached_input_tokens: 12432153
+    cache_write_input_tokens: 0
+    output_tokens: 40217
+    reasoning_output_tokens: 6309
+    total_tokens: 12570966
+changes:
+  created:
+    - ".ai/art/orchard/Bales.png"
+    - ".ai/art/orchard/Climb1.png"
+    - ".ai/art/orchard/Climb10.png"
+    - ".ai/art/orchard/Climb3.png"
+    - ".ai/art/orchard/Climb5.png"
+    - ".ai/art/orchard/Door.png"
+    - ".ai/art/orchard/Field.png"
+    - ".ai/art/orchard/Gate.png"
+    - ".ai/art/orchard/Hill.png"
+    - ".ai/art/orchard/Lanes.png"
+    - ".ai/art/orchard/Meadow.png"
+    - ".ai/art/orchard/Mill.png"
+    - ".ai/art/orchard/Open.png"
+    - ".ai/art/orchard/Orchard.png"
+    - ".ai/art/orchard/Overview.png"
+    - ".ai/art/orchard/Pasture.png"
+    - ".ai/art/orchard/Plaque.png"
+    - ".ai/art/orchard/Pumpkins.png"
+    - ".ai/art/orchard/Ravine.png"
+    - ".ai/art/orchard/Reading.png"
+    - ".ai/art/orchard/Rows.png"
+    - ".ai/art/orchard/Wheat.png"
+    - "art/Orchard.blend"
+    - "art/Windmill.blend"
+    - "game/doorway.gd"
+    - "game/doorway.gd.uid"
+    - "game/orchard/Harvest.png"
+    - "game/orchard/Harvest.png.import"
+    - "game/orchard/Orchard.glb"
+    - "game/orchard/Orchard.glb.import"
+    - "game/orchard/Orchard.tscn"
+    - "game/orchard/Windmill.glb"
+    - "game/orchard/Windmill.glb.import"
+    - "game/orchard/Windmill.tscn"
+    - "game/orchard/foliage.tres"
+    - "game/orchard/harvest.gdshader"
+    - "game/orchard/harvest.gdshader.uid"
+    - "game/orchard/harvest.tres"
+    - "game/orchard/import.gd"
+    - "game/orchard/import.gd.uid"
+    - "game/orchard/orchard.gd"
+    - "game/orchard/orchard.gd.uid"
+    - "game/orchard/windmill.gd"
+    - "game/orchard/windmill.gd.uid"
+    - "game/tests/orchard.gd"
+    - "game/tests/orchard.gd.uid"
+    - "history/0025.yaml"
+    - "tools/export_orchard.py"
+  committed: false
+  pushed: false

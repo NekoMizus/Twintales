@@ -1,0 +1,213 @@
+extends SceneTree
+## godot --headless --path game --fixed-fps 60 --script res://tests/orchard.gd
+
+const MEADOW = preload("res://meadow/Meadow.tscn")
+var level
+var mill
+var pip
+var failures := 0
+
+func _initialize() -> void:
+	call_deferred("run")
+
+func check(ok: bool, label: String) -> void:
+	if not ok:
+		push_error(label)
+		failures += 1
+
+func step(n: int) -> void:
+	for i in n:
+		await process_frame
+
+func place(local: Vector3, yaw := 0.) -> void:
+	pip.reset_at(mill.to_global(local), mill.rotation.y + yaw)
+	level.yaw = mill.rotation.y + yaw
+	await step(4)
+
+func tap(action: StringName) -> void:
+	Input.action_press(action)
+	await step(1)
+	Input.action_release(action)
+	await step(1)
+
+func run() -> void:
+	for action in InputMap.get_actions():
+		InputMap.action_erase_events(action)
+	level = MEADOW.instantiate()
+	mill = level.get_node("Windmill")
+	pip = level.get_node("Pip")
+	pip.tail_count = 3
+	root.add_child(level)
+	await step(3)
+
+	# Follow the path from the actual Meadow spawn, keeping clear of the den.
+	for target in [Vector2(-6, -8), Vector2(-7, -14), Vector2(-9.6, -26)]:
+		if not await run_to(target):
+			break
+	check(mill.to_local(pip.global_position).length() < 4.3, "Reach the mill from spawn")
+	var rotor: AnimationPlayer = mill.get_node("Model/AnimationPlayer")
+	var turn := rotor.get_animation("mill_turn")
+	check(turn.loop_mode == Animation.LOOP_LINEAR and turn.get_track_count() == 1,
+			"Independent looping sails")
+	check(rotor.get_animation("mill_open").get_track_count() == 1, "Independent hinge")
+	await place(Vector3(2.49, 0, 2.45), PI)
+	check(not mill.prompt.visible, "Facing away")
+	await place(Vector3(2.49, 0, 2.45))
+	check(mill.prompt.visible and not mill.panel.visible, "Prompt")
+	Input.action_press("attack")
+	await step(30)
+	Input.action_release("attack")
+	check(mill.panel.visible and not mill.prompt.visible and
+			mill.panel.get_node("Text").text == "Oinker's Orchard\nCatbells: 0", "Read once")
+	check(pip.motion.clip == &"idle" and mill.state == mill.State.CLOSED, "Read without attack or entry")
+	await tap("tail_whip")
+	check(not mill.panel.visible, "Close with keyboard attack")
+	await tap("tail_whip")
+	check(mill.panel.visible, "Read with keyboard attack")
+	Input.action_press("back")
+	await step(19)
+	Input.action_release("back")
+	check(not mill.panel.visible and not mill.prompt.visible, "Dismiss on departure")
+	await place(Vector3(1.5, 0, 4.))
+	await tap("attack")
+	check(pip.motion.clip == &"tail_whip", "Normal combat away from sign")
+	await place(Vector3(-3.6, 0, 2.6))
+	Input.action_press("right")
+	await step(76)
+	Input.action_release("right")
+	check(mill.state == mill.State.CLOSED and mill.room == null, "Walk past the door")
+	await place(Vector3(0, 0, 3.2))
+	Input.action_press("forward")
+	await step(23)
+	check(not mill.gate.disabled, "Block until the door clears")
+	Input.action_release("forward")
+	Input.action_press("back")
+	await step(60)
+	Input.action_release("back")
+	await step(110)
+	check(mill.room == null and mill.state == mill.State.CLOSED, "Approach and retreat")
+	var apple = level.get_node("Apples/Trail/Apple01")
+	pip.reset_at(apple.position)
+	await step(6)
+	var apples = level.get_node("Apples")
+	var count: int = apples.collected
+	check(count > 0, "Collect before departure")
+	pip.health = 3
+	for walking in [false, true]:
+		await place(Vector3(0, 0, 4.6))
+		if walking:
+			Input.action_press("walk")
+		Input.action_press("forward")
+		await step(415 if walking else 138)
+		Input.action_release("walk")
+		Input.action_release("forward")
+		if not mill.room:
+			check(false, "Enter at a walk and run")
+			break
+		var entry: Marker3D = mill.room.get_node("Arrival")
+		check(pip.global_position.distance_to(entry.global_position) < .01 and pip.is_on_floor()
+				and pip.read_input and not apples.get_node("HUD").visible, "Stable arrival")
+		if not walking:
+			await step(3)
+			await check_paths()
+			await check_climbs()
+			pip.reset_at(entry.global_position + Vector3.DOWN * 5.)
+			await step(20)
+			check(pip.global_position.distance_to(entry.global_position) < .01, "Fall returns to orchard")
+		Input.action_press("back")
+		await step(174)
+		Input.action_release("back")
+		check(not mill.room and pip.global_position.distance_to(mill.get_node("Outside").global_position)
+				< .01 and pip.read_input and pip.is_on_floor(), "Safe return")
+		check(apples.get_node("HUD").visible and apples.collected == count and pip.health == 3 and
+				pip.tail_count == 3, "Restore Meadow state")
+	await place(Vector3(0, 0, 4.6))
+	Input.action_press("forward")
+	await step(115)
+	Input.action_release("forward")
+	check(mill.room != null, "Reenter before restart")
+	await tap("reset")
+	await step(5)
+	check(not mill.room and pip.read_input and pip.position.length() < .01 and
+			apples.get_node("HUD").visible and apples.collected == 0, "Full restart")
+	print("Orchard failures ", failures)
+	quit(1 if failures else 0)
+
+func check_paths() -> void:
+	var circuit := [Vector2(0, 38), Vector2(-19, 35), Vector2(-38, 25), Vector2(-57, 12),
+			Vector2(-62, -6), Vector2(-53, -23), Vector2(-32, -33), Vector2(-15, -36),
+			Vector2(0, -30), Vector2(20, -32), Vector2(45, -28), Vector2(58, -18),
+			Vector2(58, 3), Vector2(49, 17), Vector2(28, 30), Vector2(0, 38)]
+	var reverse := circuit.duplicate()
+	reverse.reverse()
+	for target in circuit + reverse.slice(1):
+		if not await run_to(target):
+			break
+	for target in [Vector2(39, 20), Vector2(39, -20), Vector2(45, -28)]:
+		if not await run_to(target):
+			break
+
+func run_to(target: Vector2) -> bool:
+	var t := 0
+	var distance := 0.
+	while true:
+		var p: Vector3 = mill.room.to_local(pip.global_position) if mill.room else pip.global_position
+		var delta := target - Vector2(p.x, p.z)
+		if t == 0:
+			distance = delta.length()
+		if delta.length() < .42:
+			Input.action_release("forward")
+			return true
+		if t > distance * 16 + 30:
+			check(false, "Blocked at %s en route to %s" % [p, target])
+			Input.action_release("forward")
+			return false
+		level.yaw = atan2(-delta.x, -delta.y)
+		Input.action_press("forward")
+		t += 1
+		await process_frame
+	return false
+
+func check_climbs() -> void:
+	var start := Marker3D.new()
+	mill.room.add_child(start)
+	start.position = Vector3(28, 5.5, 0)
+	start.rotation.y = -PI / 2.
+	level.arrive_at(start)
+	await step(6)
+	await run_to(Vector2(50, 0))
+	check(pip.position.y >= 5.48, "Cross the fallen log above the ravine")
+
+	# A short tap disarms flight. Each jump starts at rest.
+	start.position = Vector3(-5, 12, -32)
+	start.rotation.y = 0.
+	level.arrive_at(start)
+	for i in 12:
+		var landing: Vector3 = mill.room.get_node("Landscape/Bough %02d" % i).global_position
+		var delta: Vector3 = landing - pip.position
+		level.yaw = atan2(-delta.x, -delta.z)
+		await step(5)
+		Input.action_press("forward")
+		await tap("jump")
+		await step(24)
+		check(level.camera.is_position_in_frustum(landing), "Visible landing %d" % i)
+		await step(19)
+		Input.action_release("forward")
+		await step(22)
+		check(pip.is_on_floor() and pip.position.distance_to(landing) < .5, "Bough %d" % i)
+
+	start.position = Vector3(-51, 5.4, 7.76)
+	level.arrive_at(start)
+	for i in 9:
+		await step(10)
+		Input.action_press("forward")
+		await tap("jump")
+		await step(23)
+		Input.action_release("forward")
+		await step(35)
+	check(pip.position.y > 10.2 and pip.is_on_floor(), "Climb the hay bales")
+	Input.action_press("jump")
+	await step(80)
+	check(pip.motion.clip == &"flight" and pip.position.y > 12., "Fly from the haystack")
+	Input.action_release("jump")
+	start.queue_free()

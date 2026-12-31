@@ -30,12 +30,17 @@ func run() -> void:
 	var space: PhysicsDirectSpaceState3D = level.get_world_3d().direct_space_state
 	for i in 128:
 		var direction := Vector3.FORWARD.rotated(Vector3.UP, TAU * i / 128.)
-		for radius in [4., 12., 23.9, 24.1]:
+		# The new shore fans out around the mill on the northwest side.
+		var bearing := absf(angle_difference(.353, TAU * i / 128.))
+		var shore := 24. + 21. * (1. - smoothstep(.235, .68, bearing))
+		for radius in [4., 12., 23.9, shore - .22, shore + .22]:
 			var point: Vector3 = direction * radius
-			var ray := PhysicsRayQueryParameters3D.create(point + Vector3.UP, point + Vector3.DOWN, 1)
+			var ray := PhysicsRayQueryParameters3D.create(point + Vector3.UP * 2., point + Vector3.DOWN, 1)
 			var hit := space.intersect_ray(ray)
 			if radius < 24.:
 				check(not hit.is_empty() and absf(hit.position.y) < .001, "Uneven floor at %s" % point)
+			elif radius < shore:
+				check(not hit.is_empty() and hit.position.y >= -.001, "Missing bank at %s" % point)
 			else:
 				check(hit.is_empty(), "Invisible floor at %s" % point)
 

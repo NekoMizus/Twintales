@@ -3,6 +3,7 @@
 [ext_resource type="Script" path="res://den/den.gd" id="den"]
 [ext_resource type="PackedScene" path="res://den/Den.glb" id="model"]
 [ext_resource type="Shader" path="res://den/shadow.gdshader" id="shadow"]
+[ext_resource type="PackedScene" path="res://den/Room.tscn" id="room"]
 
 [sub_resource type="ShaderMaterial" id="shade"]
 shader = ExtResource("shadow")
@@ -49,6 +50,7 @@ size = Vector3(2.25, 1.92, 2.25)
 
 [node name="Den" type="Node3D"]
 script = ExtResource("den")
+destination = ExtResource("room")
 
 [node name="Model" parent="." instance=ExtResource("model")]
 

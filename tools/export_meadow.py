@@ -8,10 +8,10 @@ import bpy
 
 root = Path(__file__).resolve().parents[1]
 scene = bpy.context.scene
-# Godot derives static collision from the suffix and binds materials by name.
-turf = scene.objects.get("Turf-convcol")
+# Godot derives concave shoreline collision from the suffix and binds materials by name.
+turf = scene.objects.get("Turf-col")
 if turf is None or turf.type != "MESH":
-    raise ValueError("Keep the playable grass mesh named Turf-convcol")
+    raise ValueError("Keep the playable grass mesh named Turf-col")
 material = turf.data.materials[0] if turf.data.materials else None
 if material is None or material.name != "Clover":
     raise ValueError("Keep Clover on the first surface for Pip's landing effects")
