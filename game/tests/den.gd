@@ -7,6 +7,7 @@ var pip
 var den
 var failures := 0
 var knocks := 0
+var scares := 0
 var arrivals: Array[StringName] = []
 
 func _initialize() -> void:
@@ -40,9 +41,11 @@ func run() -> void:
 	root.add_child(level)
 	den = level.get_node("Den")
 	den.ears.animation_started.connect(func(_clip): knocks += 1)
+	den.scare.animation_started.connect(func(_clip): scares += 1)
 	den.arrived.connect(func(marker): arrivals.append(marker.name))
 	await step(3)
 	check_import()
+	await check_mailbox()
 
 	# Crossing in front of the post or approaching the back cannot knock.
 	await place(Vector3(-3, 0, 2.98))
@@ -140,6 +143,87 @@ func run() -> void:
 	print("Den failures ", failures)
 	quit(1 if failures else 0)
 
+func tap(action: StringName) -> void:
+	Input.action_press(action)
+	await step(1)
+	Input.action_release(action)
+
+func check_mailbox() -> void:
+	var box: Node3D = den.get_node("Model/House/Mailbox pivot/Nap box housing")
+	var eye: Node3D = box.get_node("Startle eye")
+	var pupil: Node3D = eye.get_node("Panic pupil")
+	var rest := box.transform
+	var closed := eye.transform
+	var hits := []
+	var record := func(target, attack, _damage):
+		if target == den.mailbox:
+			hits.append(attack)
+	pip.attack_hit.connect(record)
+	await place(Vector3(1.37, 0, 5))
+	await tap("attack")
+	await step(44)
+	Input.action_press("forward")
+	await step(42)
+	Input.action_release("forward")
+	await step(5)
+	check(absf(local().z - 2.79) < .01 and scares == 0, "A miss or bump leaves the box asleep")
+	check(not pip.Kitsunebi.nearest(pip, 3.), "Mailbox cannot steal a homing shot")
+
+	var phase: float = den.sleep_loop.current_animation_position
+	var start := Engine.get_process_frames()
+	await tap("tail_whip")
+	await step(45)
+	check(eye.scale.y > .9 and pupil.position.x < -.08, "Startle and glance left")
+	await step(16)
+	check(pupil.position.x > .08, "Glance right")
+	await step(14)
+	check(pupil.position.y > .06, "Look up")
+	Input.action_press("crouch")
+	await tap("attack")
+	Input.action_release("crouch")
+	await step(26)
+	check(scares == 2 and den.scare.current_animation_position < .3, "A second strike restarts the scare")
+	await step(116)
+	check(not den.scare.is_playing() and box.transform.is_equal_approx(rest)
+			and eye.transform.is_equal_approx(closed), "Settle back to sleep")
+	var elapsed := (Engine.get_process_frames() - start) / 60.
+	check(is_equal_approx(den.sleep_loop.current_animation_position, fposmod(phase + elapsed, 5.))
+			and knocks == 0, "Mailbox does not wake the den")
+
+	await place(Vector3(1.37, 0, 3.1))
+	await tap("jump")
+	await tap("attack")
+	await step(30)
+	level.restart()
+	await step(2)
+	check(not den.scare.is_playing() and box.transform.is_equal_approx(rest)
+			and eye.transform.is_equal_approx(closed), "Restart during a scare")
+	for distance in [5.85, 7.5]:
+		await place(Vector3(1.37, 0, 2.1 + distance))
+		Input.action_press("forward")
+		await step(20)
+		Input.action_press("crouch")
+		await tap("jump")
+		Input.action_release("crouch")
+		await step(55)
+	for pos in [Vector3(1.37, 0, 3.1), Vector3(1.37, 1.8, 2.1)]:
+		await place(pos)
+		await tap("jump")
+		await step(20)
+		await tap("crouch")
+		await step(55)
+		check(eye.scale.y > .9, "Ground pound opens the eye")
+		if pos.y == 0.:
+			check(box.position.y > rest.origin.y + .2, "Spring above Pip's ears")
+		else:
+			check(box.position.is_equal_approx(rest.origin), "Keep the housing on the post under Pip")
+	await step(105)
+	check(box.transform.is_equal_approx(rest), "Restore the roof after a direct landing")
+	check(hits == [&"tail_whip", &"tail_sweep", &"air_kick", &"dive", &"roll",
+			&"ground_pound", &"ground_pound"] and scares == hits.size(), "One scare per attack")
+	pip.attack_hit.disconnect(record)
+	level.restart()
+
 func trip(walking: bool) -> void:
 	if walking:
 		Input.action_press("walk")
@@ -169,9 +253,11 @@ func trip(walking: bool) -> void:
 	await step(4)
 
 func check_import() -> void:
-	var tracks := {"den_sleep":10, "den_ear_twitch":2, "den_door_open":1, "den_door_close":1}
-	var frames := {"den_sleep":120, "den_ear_twitch":24, "den_door_open":12, "den_door_close":14}
-	check(den.sleep_loop.get_animation_list().size() == 4, "No demonstration clip")
+	var tracks := {"den_sleep":10, "den_ear_twitch":2, "den_door_open":1, "den_door_close":1,
+			"den_mailbox_scare":11}
+	var frames := {"den_sleep":120, "den_ear_twitch":24, "den_door_open":12, "den_door_close":14,
+			"den_mailbox_scare":48}
+	check(den.sleep_loop.get_animation_list().size() == tracks.size(), "No demonstration clip")
 	for clip in tracks:
 		var anim: Animation = den.sleep_loop.get_animation(clip)
 		check(anim.get_track_count() == tracks[clip], clip + " independent channels")
@@ -179,6 +265,10 @@ func check_import() -> void:
 		check((anim.loop_mode == Animation.LOOP_LINEAR) == (clip == "den_sleep"), clip + " loop")
 		for i in anim.get_track_count():
 			check(anim.track_get_key_count(i) == frames[clip]+1, clip + " samples")
+			if clip == "den_mailbox_scare":
+				check(str(anim.track_get_path(i)).begins_with("House/Mailbox pivot"), "Only shake the mailbox")
+				check(anim.track_get_key_value(i, 0).is_equal_approx(anim.track_get_key_value(i, 48)),
+						"Scare returns to rest")
 			if clip == "den_sleep":
 				var first = anim.track_get_key_value(i, 0)
 				var last = anim.track_get_key_value(i, 120)

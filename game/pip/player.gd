@@ -794,13 +794,14 @@ func _guard_crawl(dt: float) -> void:
 			return
 	velocity = Vector3.ZERO
 
-func _move_extended(dt: float, extension: float, push_speed: float, guard_edge := false) -> void:
+func _move_extended(dt: float, extension: float, push_speed: float, guard_edge := false) -> KinematicCollision3D:
 	# Sweep ahead with the existing capsule so the head and paws clear walls.
 	var start := global_position
 	var reach := model.basis.z * extension
 	var flat := Vector3(velocity.x, 0.0, velocity.z)
 	var wall := move_and_collide(reach + flat * dt, true)
-	if wall and absf(wall.get_normal().y) < 0.01:
+	var hit_wall := wall != null and absf(wall.get_normal().y) < 0.01
+	if hit_wall:
 		var normal := wall.get_normal()
 		var clearance := (wall.get_travel() - reach).dot(-normal)
 		# Ignore sub-millimeter sweep noise so stationary paws stay planted.
@@ -817,6 +818,7 @@ func _move_extended(dt: float, extension: float, push_speed: float, guard_edge :
 	move_and_slide()
 	var change := global_position - start
 	speed = Vector2(change.x, change.z).length() / dt
+	return wall if hit_wall and flat.dot(wall.get_normal()) < 0.0 else null
 
 func _dive(dt: float) -> void:
 	if motion.clip != &"dive":
@@ -872,9 +874,11 @@ func _roll(dt: float, target: Vector3, strength: float) -> void:
 		var forward := model.basis.z
 		var exit_speed := maxf(0.0, target.dot(forward))
 		velocity = velocity.lerp(forward * exit_speed, minf(1.0, dt / (ROLL_PLANT - motion.seconds)))
-	_move_extended(dt, DIVE_REACH, dive_speed)
+	var wall := _move_extended(dt, DIVE_REACH, dive_speed)
 	if is_on_floor():
 		motion.tick(&"roll", dt, 1.0, turn, 0.0)
+		if wall:
+			_hit_solid(wall, &"roll", roll_damage)
 		# Follow the tucked trunk through the inversion, excluding the fanned tails.
 		var hips := _bone_point("Pelvis")
 		var neck := _bone_point("Head_2")
@@ -979,6 +983,15 @@ func _check_hit(shape: Shape3D, placement: Transform3D, attack: StringName, dama
 		_hit[contact.collider_id] = true
 		_apply_hit(target, attack, damage)
 
+# Wall clearance and floor separation can stop an attack just short of a
+# solid target. Count the actual impact in the same set as shape overlaps.
+func _hit_solid(contact: KinematicCollision3D, attack: StringName, damage: int) -> void:
+	var target := contact.get_collider() as CollisionObject3D
+	var id := contact.get_collider_id()
+	if target and (target.collision_layer & _strike.collision_mask) != 0 and not _hit.has(id):
+		_hit[id] = true
+		_apply_hit(target, attack, damage)
+
 func _apply_hit(target: CollisionObject3D, attack: StringName, damage: int) -> void:
 	attack_hit.emit(target, attack, damage)
 	if attack == &"tail_whip":
@@ -1000,6 +1013,10 @@ func _ground_pound(dt: float) -> void:
 		velocity = Vector3.ZERO
 		_touch_down(POUND_SPEED)
 		motion.seek_clip(&"ground_pound_land", 0.0)
+		for i in get_slide_collision_count():
+			var contact := get_slide_collision(i)
+			if contact.get_normal().y >= cos(floor_max_angle):
+				_hit_solid(contact, &"ground_pound", ground_pound_damage)
 		# Match the course's shock ring at full spread.
 		_band.radius = 1.14
 		_band.height = 0.36
