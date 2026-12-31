@@ -3,6 +3,7 @@
 [ext_resource type="PackedScene" path="res://Course.tscn" id="base"]
 [ext_resource type="PackedScene" path="res://meadow/Meadow.glb" id="landscape"]
 [ext_resource type="PackedScene" path="res://meadow/Apples.tscn" id="apples"]
+[ext_resource type="PackedScene" path="res://den/Den.tscn" id="den"]
 
 [node name="Meadow" node_paths=PackedStringArray("ground") instance=ExtResource("base")]
 ground = NodePath("Landscape/Turf")
@@ -16,4 +17,11 @@ position = Vector3(-2.15, 0, -5.2)
 
 [node name="Apples" parent="." instance=ExtResource("apples")]
 
+[node name="Den" parent="." node_paths=PackedStringArray("player") instance=ExtResource("den")]
+position = Vector3(0, 0, -17.12)
+player = NodePath("../Pip")
+
 [connection signal="restarted" from="." to="Apples" method="reset"]
+[connection signal="restarted" from="." to="Den" method="reset"]
+[connection signal="arrived" from="Den" to="." method="arrive_at"]
+[connection signal="passage_view" from="Den" to="." method="frame_passage"]

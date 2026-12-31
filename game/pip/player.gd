@@ -181,7 +181,7 @@ func _ready() -> void:
 	_torso.radius = 0.23
 	_shoe.radius = 0.22
 
-func reset_at(point: Vector3, yaw := 0.0) -> void:
+func reset_at(point: Vector3, yaw := 0.0, arrival := false) -> void:
 	global_position = point
 	velocity = Vector3.ZERO
 	speed = 0.0
@@ -193,7 +193,12 @@ func reset_at(point: Vector3, yaw := 0.0) -> void:
 	_idle = 0.0
 	_buffer = 0.0
 	_recoil = 0.0
-	_invulnerable_left = 0.0
+	if arrival:
+		# Use the same neutral/change-of-direction guard as a shoulder release.
+		_release_stick = Input.get_vector("left", "right", "forward", "back").normalized()
+		_release_brake = true
+	else:
+		_invulnerable_left = 0.0
 	_airborne = false
 	_jump_spent = false
 	_kick_spent = false
@@ -387,6 +392,12 @@ func _update_shoulder_view() -> void:
 		shoulder_view = &"recenter"
 	elif not front and not rear:
 		shoulder_view = &""
+
+func hold_heading() -> void:
+	# An automatic camera turn must not reverse a held approach.
+	if shoulder_view == &"" and _release_stick.is_zero_approx():
+		_release_stick = Input.get_vector("left", "right", "forward", "back").normalized()
+		_release_brake = false
 
 func _movement_aim(stick: Vector2, dt: float) -> Vector3:
 	if shoulder_view != &"":

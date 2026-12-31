@@ -27,6 +27,8 @@ var _flip_zoom := 0.0
 var _flight_zoom := 0.0
 var _mats: Array[ShaderMaterial] = []
 var _probe := SphereShape3D.new()
+var _passage_yaw := 0.0
+var _passage_freedom := 1.0
 
 func _ready() -> void:
 	if ground:
@@ -72,6 +74,24 @@ func restart() -> void:
 	_respawn()
 	restarted.emit()
 
+func arrive_at(marker: Marker3D) -> void:
+	yaw = marker.global_rotation.y
+	pip.reset_at(marker.global_position, yaw, true)
+	pip.camera_yaw = yaw
+	_anchor = pip.position.y
+	_lift = 0.0
+	_flip_zoom = 0.0
+	_flight_zoom = 0.0
+	_held_view = &""
+	_recenter_progress = 1.0
+	_passage_freedom = 1.0
+	_follow(0.0)
+	camera.reset_physics_interpolation()
+
+func frame_passage(direction: float, freedom: float) -> void:
+	_passage_yaw = direction
+	_passage_freedom = freedom
+
 func _respawn() -> void:
 	if rat:
 		rat.reset()
@@ -115,18 +135,32 @@ func _physics_process(dt: float) -> void:
 		_recenter_progress = minf(1.0, _recenter_progress + dt / recenter_duration) if recenter_duration > 0.0 else 1.0
 		yaw = lerpf(_recenter_from, _recenter_target, smoothstep(0.0, 1.0, _recenter_progress))
 	pitch = clampf(pitch + Input.get_axis("tilt_up", "tilt_down") * dt * 64., 4., 52.)
+	# The ordinary orbit can lift over an obstruction. Under an arch that
+	# would put a roof between the camera and Pip, so look through the opening.
+	if _passage_freedom < 1.0:
+		var arc := lerpf(0.18, PI, _passage_freedom)
+		var offset := angle_difference(_passage_yaw, yaw)
+		if absf(offset) > arc:
+			pip.hold_heading()
+			yaw = _passage_yaw + clampf(offset, -arc, arc)
+		_lift = minf(_lift, 85.0 * _passage_freedom)
 	pip.camera_yaw = yaw
 	_follow(dt)
+	_passage_freedom = 1.0
 	var impact := 1.0
 	if pip.motion.clip == &"ground_pound_land":
 		impact = minf(pip.motion.seconds / 0.20, 1.0)
 	for mat in _mats:
 		mat.set_shader_parameter("shadow_center", pip.position)
 		mat.set_shader_parameter("impact", impact)
+	for surface in get_tree().get_nodes_in_group(&"landing_surfaces"):
+		surface.material_override.set_shader_parameter("shadow_center", pip.global_position)
+		surface.material_override.set_shader_parameter("impact", impact)
 
 func _follow(dt: float) -> void:
 	var distance := 8.0 if distant else 4.4
 	var base := pitch + (9.0 if distant else 0.0)
+	base = minf(base, lerpf(13., 61., _passage_freedom))
 	if pip.is_on_floor():
 		_anchor = move_toward(_anchor, pip.position.y, dt * 5.0)
 	var height := lerpf(_anchor, pip.position.y, 0.65)

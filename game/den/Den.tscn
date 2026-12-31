@@ -1,0 +1,148 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://den/den.gd" id="den"]
+[ext_resource type="PackedScene" path="res://den/Den.glb" id="model"]
+[ext_resource type="Shader" path="res://den/shadow.gdshader" id="shadow"]
+
+[sub_resource type="ShaderMaterial" id="shade"]
+shader = ExtResource("shadow")
+
+[sub_resource type="PlaneMesh" id="lawn"]
+size = Vector2(10, 9)
+material = SubResource("shade")
+
+[sub_resource type="ConvexPolygonShape3D" id="walk"]
+points = PackedVector3Array(-0.9, 0.3582, 0.56, 0.9, 0.3582, 0.56, -0.52, -0.01, 2.7, 0.64, -0.01, 2.7, -0.9, -0.1, 0.56, 0.9, -0.1, 0.56, -0.52, -0.1, 2.7, 0.64, -0.1, 2.7)
+
+[sub_resource type="BoxShape3D" id="sill"]
+size = Vector3(1.8, 0.36, 3.46)
+
+[sub_resource type="ConvexPolygonShape3D" id="wall"]
+points = PackedVector3Array(0.54, 0, 0.15, 1.9, 0, 0.1, 3.38, 0, -1.7, 3.38, 0, -3.3, 2.4, 0, -4.44, 0.54, 0, -4.9, 0.54, 2.8, 0.15, 1.9, 2.8, 0.1, 3.38, 2.8, -1.7, 3.38, 2.8, -3.3, 2.4, 2.8, -4.44, 0.54, 2.8, -4.9)
+
+[sub_resource type="BoxShape3D" id="back"]
+size = Vector3(2.6, 2.9, 2.25)
+
+[sub_resource type="BoxShape3D" id="lintel"]
+size = Vector3(2.5, 1.55, 3.75)
+
+[sub_resource type="ConvexPolygonShape3D" id="roof"]
+points = PackedVector3Array(-3.6, 2.4, -1.4, -2.1, 2.4, -0.12, 2.1, 2.4, -0.12, 3.6, 2.4, -1.4, 3.6, 2.4, -3.8, 1.6, 2.4, -5.37, -1.6, 2.4, -5.37, -3.6, 2.4, -3.8, -1.35, 4.12, -1.55, 1.35, 4.12, -1.55, -1.35, 4.12, -3.7, 1.35, 4.12, -3.7)
+
+[sub_resource type="ConvexPolygonShape3D" id="brush"]
+points = PackedVector3Array(1.09, 0, 0.5, 3.6, 0, 0.73, 4.46, 0, -0.04, 4.15, 0, -1.38, 2.6, 0, -2.26, 1.09, 1.3, 0.5, 3.6, 1.48, 0.73, 4.46, 1.36, -0.04, 4.15, 1.2, -1.38, 2.6, 1.2, -2.26)
+
+[sub_resource type="BoxShape3D" id="curl"]
+size = Vector3(1.04, 1.78, 1.45)
+
+[sub_resource type="BoxShape3D" id="mail"]
+size = Vector3(0.96, 1.8, 0.95)
+
+[sub_resource type="ConvexPolygonShape3D" id="jamb"]
+points = PackedVector3Array(0.237, 0.36, -1.4, 0.237, 0.36, 0.43, 0.94, 0.36, 1.35, 0.94, 0.36, -1.4, 0.237, 1.48, -1.4, 0.237, 1.48, 0.43, 0.94, 1.48, 1.35, 0.94, 1.48, -1.4)
+
+[sub_resource type="BoxShape3D" id="gate"]
+size = Vector3(1.32, 1.55, 0.12)
+
+[sub_resource type="BoxShape3D" id="sweep"]
+size = Vector3(2.25, 1.92, 2.25)
+
+[node name="Den" type="Node3D"]
+script = ExtResource("den")
+
+[node name="Model" parent="." instance=ExtResource("model")]
+
+[node name="Shade" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0.003, -1.5)
+mesh = SubResource("lawn")
+cast_shadow = 0
+
+[node name="Ears" type="AnimationPlayer" parent="."]
+root_node = NodePath("../Model")
+
+[node name="Door" type="AnimationPlayer" parent="."]
+root_node = NodePath("../Model")
+callback_mode_process = 0
+
+[node name="Shell" type="StaticBody3D" parent="."]
+
+[node name="Steps" type="CollisionShape3D" parent="Shell"]
+shape = SubResource("walk")
+
+[node name="Sill" type="CollisionShape3D" parent="Shell"]
+position = Vector3(0, 0.1782, -1.17)
+shape = SubResource("sill")
+
+[node name="East" type="CollisionShape3D" parent="Shell"]
+shape = SubResource("wall")
+
+[node name="West" type="CollisionShape3D" parent="Shell"]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0)
+shape = SubResource("wall")
+
+[node name="Back" type="CollisionShape3D" parent="Shell"]
+position = Vector3(0, 1.45, -3.97)
+shape = SubResource("back")
+
+[node name="Lintel" type="CollisionShape3D" parent="Shell"]
+position = Vector3(0, 2.6, -1.52)
+shape = SubResource("lintel")
+
+[node name="Roof" type="CollisionShape3D" parent="Shell"]
+shape = SubResource("roof")
+
+[node name="LeftTail" type="CollisionShape3D" parent="Shell"]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0)
+shape = SubResource("brush")
+
+[node name="RightTail" type="CollisionShape3D" parent="Shell"]
+shape = SubResource("brush")
+
+[node name="Curl" type="CollisionShape3D" parent="Shell"]
+position = Vector3(4.09, 1.85, -0.7)
+shape = SubResource("curl")
+
+[node name="Mailbox" type="CollisionShape3D" parent="Shell"]
+position = Vector3(1.37, 0.9, 2.1)
+shape = SubResource("mail")
+
+[node name="Gate" type="CollisionShape3D" parent="Shell"]
+position = Vector3(0, 1.1, 0.15)
+shape = SubResource("gate")
+
+[node name="Jambs" type="StaticBody3D" parent="."]
+collision_layer = 4
+editor_description = "Splayed guides allow for the width of the ponytail and brushes outside Pip’s capsule."
+
+[node name="Left" type="CollisionShape3D" parent="Jambs"]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0)
+shape = SubResource("jamb")
+
+[node name="Right" type="CollisionShape3D" parent="Jambs"]
+shape = SubResource("jamb")
+
+[node name="Swing" type="ShapeCast3D" parent="."]
+position = Vector3(0, 1.12, -0.65)
+shape = SubResource("sweep")
+target_position = Vector3(0, 0, 0)
+collision_mask = 10
+enabled = false
+
+[node name="Threshold" type="Marker3D" parent="."]
+position = Vector3(0, 0.3582, -0.9)
+
+[node name="Outside" type="Marker3D" parent="."]
+position = Vector3(0, 0, 5.35)
+rotation = Vector3(0, 3.1415927, 0)
+
+[node name="Curtain" type="CanvasLayer" parent="."]
+layer = 10
+
+[node name="Fade" type="ColorRect" parent="Curtain"]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+color = Color(0.055, 0.016, 0.074, 0)
