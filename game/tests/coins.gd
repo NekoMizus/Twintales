@@ -30,6 +30,7 @@ func run() -> void:
 	var level = MEADOW.instantiate()
 	root.add_child(level)
 	var player: Player = level.pip
+	player.enter_world(Player.FELIDAY_WORLD)
 	var mill = level.get_node("Windmill")
 	var counter: Control = level.get_node("Wallet/HUD/Counter")
 	var count: Label = counter.get_node("Count")

@@ -63,13 +63,17 @@ if asset in {"Bell", "Coin"}:
     for metal in ("Silver", "Gold"):
         finish.layer_name = metal
         bake_turn(f"{metal}.png")
-else:
-    bake_turn("Turn.png")
-if asset == "Talisman":
+elif asset == "Talisman":
+    for element in ("Fire", "Water"):
+        for paper in source.collection.children:
+            paper.hide_render = paper.name != element
+        bake_turn(f"{element}.png")
     seal = bpy.data.scenes["Zodiac Seal"]
     bpy.context.window.scene = seal
     seal.render.filepath = str(output / "Seal.png")
     bpy.ops.render.render(scene=seal.name, write_still=True)
+else:
+    bake_turn("Turn.png")
 # The camera constraint and animated UV material are preview-only.
 # Godot applies the equivalent camera transform and frame selection in a shader.
 bpy.context.window.scene = billboard

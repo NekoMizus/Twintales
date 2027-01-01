@@ -1,8 +1,7 @@
 [gd_scene format=3]
 
-[ext_resource type="PackedScene" path="res://talisman/Pickup.tscn" id="star"]
+[ext_resource type="PackedScene" path="res://talisman/Pickup.tscn" id="ofuda"]
 [ext_resource type="PackedScene" path="res://talisman/Talismans.tscn" id="talismans"]
-[ext_resource type="PackedScene" path="res://talisman/Seal.tscn" id="seal"]
 [ext_resource type="PackedScene" path="res://coin/Pickup.tscn" id="coin"]
 [ext_resource type="PackedScene" path="res://coin/Wallet.tscn" id="wallet"]
 [ext_resource type="PackedScene" path="res://Course.tscn" id="base"]
@@ -35,18 +34,15 @@ position = Vector3(-11, 0, -29.5)
 rotation = Vector3(0, 0.353, 0)
 player = NodePath("../Pip")
 
-[node name="Seal" parent="Windmill" node_paths=PackedStringArray("talismans") instance=ExtResource("seal")]
-position = Vector3(0, 1.1, 0.34)
-talismans = NodePath("../../Talismans")
-required = 2
+[node name="Talismans" parent="." node_paths=PackedStringArray("player") instance=ExtResource("talismans")]
+player = NodePath("../Pip")
 
-[node name="Talismans" parent="." instance=ExtResource("talismans")]
-
-[node name="Crossroads" parent="Talismans" instance=ExtResource("star")]
+[node name="Crossroads" parent="Talismans" instance=ExtResource("ofuda")]
 position = Vector3(-3.6, 0, -4.8)
 
-[node name="MillPath" parent="Talismans" instance=ExtResource("star")]
+[node name="MillPath" parent="Talismans" instance=ExtResource("ofuda")]
 position = Vector3(-7.95, 0, -18.5)
+element = 1
 
 [node name="Coins" type="Node3D" parent="."]
 

@@ -27,6 +27,7 @@ func run() -> void:
 	var level = MEADOW.instantiate()
 	root.add_child(level)
 	var player: Player = level.pip
+	player.enter_world(Player.FELIDAY_WORLD)
 	var mill = level.get_node("Windmill")
 	await step(4)
 	check(not level.has_node("Bells"), "No hub bells")

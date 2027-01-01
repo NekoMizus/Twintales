@@ -2,10 +2,15 @@
 
 [ext_resource type="Script" path="res://talisman/seal.gd" id="script"]
 [ext_resource type="Texture2D" path="res://talisman/Seal.png" id="wax"]
-[ext_resource type="Texture2D" path="res://talisman/Turn.png" id="frames"]
+[ext_resource type="Texture2D" path="res://talisman/Fire.png" id="fire"]
+[ext_resource type="Texture2D" path="res://talisman/Water.png" id="water"]
 
-[sub_resource type="AtlasTexture" id="front"]
-atlas = ExtResource("frames")
+[sub_resource type="AtlasTexture" id="fire"]
+atlas = ExtResource("fire")
+region = Rect2(0, 0, 64, 64)
+
+[sub_resource type="AtlasTexture" id="water"]
+atlas = ExtResource("water")
 region = Rect2(0, 0, 64, 64)
 
 [sub_resource type="StyleBoxFlat" id="frame"]
@@ -28,43 +33,72 @@ pixel_size = 0.014
 texture = ExtResource("wax")
 double_sided = false
 
-[node name="Charm" type="Sprite3D" parent="."]
+[node name="Papers" type="Node3D" parent="."]
 visible = false
 position = Vector3(0, 0.6, 0)
+
+[node name="Fire" type="Sprite3D" parent="Papers"]
 pixel_size = 0.014
-texture = SubResource("front")
+texture = SubResource("fire")
+double_sided = false
+
+[node name="Water" type="Sprite3D" parent="Papers"]
+pixel_size = 0.014
+texture = SubResource("water")
 double_sided = false
 
 [node name="HUD" type="CanvasLayer" parent="."]
 visible = false
 
 [node name="Panel" type="Panel" parent="HUD"]
-offset_left = 45.0
-offset_top = 181.0
-offset_right = 275.0
-offset_bottom = 233.0
+offset_left = 20.0
+offset_top = 174.0
+offset_right = 300.0
+offset_bottom = 234.0
 theme_override_styles/panel = SubResource("frame")
 
-[node name="Icon" type="TextureRect" parent="HUD/Panel"]
-offset_left = 4.0
-offset_top = 5.0
-offset_right = 46.0
-offset_bottom = 47.0
-texture = SubResource("front")
-expand_mode = 1
-
 [node name="Title" type="Label" parent="HUD/Panel"]
-offset_left = 44.0
-offset_top = 4.0
-offset_right = 222.0
+offset_top = 3.0
+offset_right = 280.0
 theme_override_colors/font_color = Color(1, 0.84, 0.36, 1)
 theme_override_font_sizes/font_size = 14
 text = "Zodiac Committee Seal"
 horizontal_alignment = 1
 
-[node name="Progress" type="Label" parent="HUD/Panel"]
-offset_left = 44.0
-offset_top = 23.0
-offset_right = 222.0
-theme_override_font_sizes/font_size = 16
-horizontal_alignment = 1
+[node name="Totals" type="HBoxContainer" parent="HUD/Panel"]
+offset_left = 4.0
+offset_top = 21.0
+offset_right = 276.0
+offset_bottom = 57.0
+theme_override_constants/separation = 14
+alignment = 1
+
+[node name="Fire" type="HBoxContainer" parent="HUD/Panel/Totals"]
+layout_mode = 2
+theme_override_constants/separation = 0
+
+[node name="Icon" type="TextureRect" parent="HUD/Panel/Totals/Fire"]
+custom_minimum_size = Vector2(32, 32)
+layout_mode = 2
+texture = SubResource("fire")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Count" type="Label" parent="HUD/Panel/Totals/Fire"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 14
+
+[node name="Water" type="HBoxContainer" parent="HUD/Panel/Totals"]
+layout_mode = 2
+theme_override_constants/separation = 0
+
+[node name="Icon" type="TextureRect" parent="HUD/Panel/Totals/Water"]
+custom_minimum_size = Vector2(32, 32)
+layout_mode = 2
+texture = SubResource("water")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Count" type="Label" parent="HUD/Panel/Totals/Water"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 14

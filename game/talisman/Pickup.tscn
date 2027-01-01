@@ -2,20 +2,26 @@
 
 [ext_resource type="PackedScene" path="res://Pickup.tscn" id="base"]
 [ext_resource type="PackedScene" path="res://talisman/Talisman.glb" id="model"]
+[ext_resource type="Script" path="res://talisman/talisman.gd" id="paper"]
 [ext_resource type="Shader" path="res://apple/turn.gdshader" id="turn"]
-[ext_resource type="Texture2D" path="res://talisman/Turn.png" id="frames"]
+[ext_resource type="Texture2D" path="res://talisman/Fire.png" id="fire"]
+[ext_resource type="Texture2D" path="res://talisman/Water.png" id="water"]
 
-[sub_resource type="ShaderMaterial" id="star"]
+[sub_resource type="ShaderMaterial" id="fire"]
 shader = ExtResource("turn")
-shader_parameter/frames = ExtResource("frames")
+shader_parameter/frames = ExtResource("fire")
+shader_parameter/gray_brightness = 0.5
 shader_parameter/frame_rate = 11.111111
 
-[node name="Talisman" instance=ExtResource("base") groups=["talismans"]]
+[sub_resource type="ShaderMaterial" id="water"]
+shader = ExtResource("turn")
+shader_parameter/frames = ExtResource("water")
+shader_parameter/gray_brightness = 0.5
+shader_parameter/frame_rate = 11.111111
+
+[node name="Talisman" instance=ExtResource("base")]
+script = ExtResource("paper")
+fire = SubResource("fire")
+water = SubResource("water")
 
 [node name="Talisman" parent="Sprite" instance=ExtResource("model")]
-
-[node name="Card" parent="Sprite/Talisman" index="0"]
-material_override = SubResource("star")
-cast_shadow = 0
-
-[editable path="Sprite/Talisman"]

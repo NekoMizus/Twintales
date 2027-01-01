@@ -45,6 +45,7 @@ shadow_offset = Vector2(0, 2)
 [node name="Windmill" type="Node3D"]
 script = ExtResource("script")
 destination = ExtResource("farm")
+world_number = 1
 
 [node name="Model" parent="." instance=ExtResource("model")]
 

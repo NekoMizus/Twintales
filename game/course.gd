@@ -86,6 +86,7 @@ func _box(label: String, center: Vector3, size: Vector3, layer := 1) -> void:
 func restart() -> void:
 	get_tree().call_group(&"heart_drops", &"queue_free")
 	_respawn()
+	pip.reset_party()
 	restarted.emit()
 
 func arrive_at(marker: Marker3D) -> void:

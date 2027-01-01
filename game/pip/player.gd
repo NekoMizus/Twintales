@@ -10,8 +10,12 @@ signal hero_changed
 
 enum Hero { PIP, FELIDAY }
 
+const FELIDAY_WORLD := 3
+var feliday_joined := false
 var hero: Hero = Hero.PIP:
 	set(value):
+		if value == Hero.FELIDAY and not feliday_joined:
+			return
 		if hero != value:
 			hero = value
 			hero_changed.emit()
@@ -203,6 +207,14 @@ func _ready() -> void:
 	_strike.exclude = [get_rid()]
 	_torso.radius = 0.23
 	_shoe.radius = 0.22
+
+func enter_world(number: int) -> void:
+	if number == FELIDAY_WORLD:
+		feliday_joined = true
+
+func reset_party() -> void:
+	feliday_joined = false
+	hero = Hero.PIP
 
 func reset_at(point: Vector3, yaw := 0.0, arrival := false) -> void:
 	first_person = false

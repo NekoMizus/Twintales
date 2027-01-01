@@ -28,6 +28,9 @@ func approach(frames: int) -> void:
 	await step(frames)
 	Input.action_release("forward")
 
+func gray(paper: Area3D) -> bool:
+	return paper.card.get_instance_shader_parameter(&"grayed_out") == true
+
 func run() -> void:
 	for action in InputMap.get_actions():
 		InputMap.action_erase_events(action)
@@ -35,62 +38,101 @@ func run() -> void:
 	root.add_child(level)
 	mill = level.get_node("Windmill")
 	player = level.pip
-	var stars = level.get_node("Talismans")
-	var first = stars.get_node("Crossroads")
-	var second = stars.get_node("MillPath")
-	var counter: Control = stars.get_node("HUD/Counter")
+	var papers = level.get_node("Talismans")
+	var fire = papers.get_node("Crossroads")
+	var water = papers.get_node("MillPath")
+	var counter: Control = papers.get_node("HUD/Counter")
 	var count: Label = counter.get_node("Count")
-	var seal = mill.seal
-	var progress: Label = seal.get_node("HUD/Panel/Progress")
+	var icon: TextureRect = counter.get_node("Icon")
 	await step(5)
-	check(not counter.visible and not progress.is_visible_in_tree() and stars.total == 0,
-			"Start with a clean HUD")
-	await approach(125)
-	check(not mill.room and not mill.gate.disabled and mill.state == mill.State.CLOSED
-			and progress.is_visible_in_tree() and progress.text.ends_with("0 / 2"), "Sealed at zero")
-	player.reset_at(first.position)
-	await step(24)
-	check(counter.visible and count.text == "1" and not first.visible and not first.monitoring
-			and not progress.is_visible_in_tree(), "Pip collects the first Talisman")
-	player.reset_at(Vector3.DOWN * 3)
+	check(not counter.visible and not gray(fire) and gray(water), "Start as Pip")
+	check(mill.world_number == 1 and not mill.seal, "No seal on the first world")
+	await approach(135)
+	check(mill.room != null and not player.feliday_joined and papers.fire == 0 and papers.water == 0,
+			"Walk into the Orchard with no Talismans")
+	level.restart()
 	await step(5)
+
+	# Exercise future entrances on the same real hinge, gate and travel path.
+	var seal = preload("res://talisman/Seal.tscn").instantiate()
+	seal.talismans = papers
+	seal.fire_required = 0
+	seal.water_required = 0
+	mill.world_number = 2
+	mill.add_child(seal)
+	mill.seal = seal
+	check(not seal.visible and seal.released, "Zero cost skips lock and release")
+	seal.fire_required = 1
+	seal.water_required = 1
+	seal.reset()
+	var totals = seal.get_node("HUD/Panel/Totals")
+	await approach(115)
+	check(not mill.room and not mill.gate.disabled and totals.get_node("Fire").is_visible_in_tree()
+			and not totals.get_node("Water").visible, "Pip needs only Fire before recruitment")
+	player.reset_at(water.position)
 	player.hero = player.Hero.FELIDAY
-	await approach(125)
-	check(not mill.room and not mill.gate.disabled and seal.visible
-			and progress.text.ends_with("1 / 2"), "Keep progress on a fall and a hero switch")
-	player.reset_at(second.position)
+	await step(15)
+	check(player.hero == player.Hero.PIP and water.monitoring and papers.water == 0,
+			"No early recruitment or Water award")
+	player.reset_at(fire.position)
 	await step(25)
-	check(stars.total == 2 and counter.visible and count.text == "2", "Feliday adds to the same total")
-	await step(195)
-	check(not counter.visible and stars.total == 2, "Counter times out")
-	await approach(24)
-	check(mill.state == mill.State.UNSEALING and not mill.gate.disabled, "Latch during release")
+	check(counter.visible and count.text == "1" and icon.texture.atlas == papers.FIRE
+			and not fire.visible and papers.fire == 1 and papers.water == 0, "Pip collects Fire")
+	player.reset_at(Vector3.DOWN * 3)
+	await step(210)
+	check(papers.fire == 1 and not counter.visible, "Keep Fire across falls and dismiss the counter")
+
+	mill.world_number = 4
+	check(not seal.check_requirement(Vector3.BACK), "An early approach cannot bypass a later Water seal")
+	mill.world_number = 3
+	await approach(25)
+	check(mill.state == mill.State.UNSEALING and not mill.gate.disabled
+			and not player.feliday_joined, "Reaching the door alone doesn't recruit Feliday")
 	level.restart()
 	await step(45)
-	check(stars.total == 0 and seal.visible and not seal.released and mill.state == mill.State.CLOSED
-			and first.monitoring and second.monitoring, "Restart cancels a release in progress")
-	for pickup in [second, first]:
-		player.reset_at(pickup.position)
-		await step(5)
+	check(not seal.released and seal.visible and mill.state == mill.State.CLOSED
+			and fire.monitoring and papers.fire == 0, "Reset cancels a release")
+	player.reset_at(fire.position)
+	await step(10)
 	await approach(150)
-	check(mill.room != null and seal.released and not seal.visible and stars.total == 2
-			and not counter.visible, "Release the seal once without spending Talismans")
-	if mill.room:
-		var hay = mill.room.get_node("Talismans/Haystack")
-		player.reset_at(hay.global_position)
-		await step(25)
-		check(player.is_on_floor() and stars.total == 3 and count.text == "3" and counter.visible,
-				"Share the total with the Orchard")
-		mill._swap()
-		await step(100)
-		check(not counter.visible and not second.visible and seal.released and mill.state == mill.State.CLOSED,
-				"Closing the mill does not restore the seal")
-		await approach(130)
-		check(mill.room != null and not mill.room.has_node("Talismans/Haystack")
-				and stars.total == 3, "Re-enter without a duplicate reward")
-		level.restart()
-		await step(6)
-		check(stars.total == 0 and not counter.visible and not mill.room and not seal.released
-				and seal.visible and first.monitoring and second.monitoring, "Full restart from Orchard")
+	check(mill.room != null and seal.released and player.feliday_joined and papers.fire == 1,
+			"Enter World 3 on Fire alone, recruit Feliday and retain the total")
+	if not mill.room:
+		quit(1)
+		return
+	var hay = mill.room.get_node("Talismans/Haystack")
+	player.hero = player.Hero.FELIDAY
+	player.reset_at(hay.global_position)
+	await step(18)
+	check(gray(hay) and hay.monitoring and not counter.visible, "Feliday cannot take Fire")
+	player.hero = player.Hero.PIP
+	await step(25)
+	check(not hay.visible and papers.fire == 2 and count.text == "2", "Switch inside Fire")
+	mill._swap()
+	await step(100)
+	check(seal.released and not seal.visible and player.feliday_joined, "Returning keeps the party and unlock")
+
+	mill.world_number = 4
+	seal.reset()
+	await approach(110)
+	check(not mill.room and not mill.gate.disabled and totals.get_node("Water").is_visible_in_tree()
+			and totals.get_node("Water/Count").text.ends_with("0 / 1"), "Extra Fire cannot replace Water")
+	player.reset_at(water.position)
+	await step(6)
+	player.hero = player.Hero.FELIDAY
+	await step(25)
+	check(not water.visible and counter.visible and count.text == "1" and icon.texture.atlas == papers.WATER
+			and papers.fire == 2 and papers.water == 1, "Switch inside Water for an independent total")
+	seal.fire_required = 3
+	check(not seal.check_requirement(Vector3.BACK), "Water cannot make up for missing Fire")
+	seal.fire_required = 2
+	await approach(150)
+	check(mill.room != null and not mill.room.has_node("Talismans/Haystack") and seal.released
+			and papers.fire == 2 and papers.water == 1, "Both requirements met, no duplicate or spent papers")
+	level.restart()
+	await step(6)
+	check(not counter.visible and papers.fire == 0 and papers.water == 0 and not player.feliday_joined
+			and player.hero == player.Hero.PIP and fire.monitoring and water.monitoring and gray(water),
+			"Full restart restores both papers and the starting party")
 	print("Talisman failures ", failures)
 	quit(1 if failures else 0)

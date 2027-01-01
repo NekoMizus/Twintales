@@ -11,6 +11,8 @@ const Seal = preload("res://talisman/seal.gd")
 @export_range(0.0, 5.0, 0.05, "suffix:s") var close_delay := 0.65
 ## Room scenes provide an Arrival marker and an Exit area.
 @export var destination: PackedScene
+## Zero for interiors. Entering World 3 recruits Feliday.
+@export_range(0, 99, 1, "or_greater") var world_number := 0
 
 var leaf: Node3D
 var open_clip: StringName
@@ -122,6 +124,7 @@ func _swap() -> void:
 		room = destination.instantiate()
 		_place_destination()
 		add_child(room)
+		player.enter_world(world_number)
 		arrived.emit(room.get_node("Arrival"))
 
 func _resume() -> void:
