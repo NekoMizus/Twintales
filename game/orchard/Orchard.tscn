@@ -93,3 +93,55 @@ metal = 0
 [node name="Bough11" parent="Bells/BigTree" instance=ExtResource("bell")]
 position = Vector3(-7.227, 18.94, -45.192)
 metal = 1
+
+[node name="EastHill" type="Node3D" parent="Bells"]
+
+[node name="Slope00" parent="Bells/EastHill" instance=ExtResource("bell")]
+position = Vector3(71.45001, 7.915609, 4.0)
+rotation = Vector3(0.4929, -0.035871, -0.142365)
+metal = 0
+
+[node name="Slope01" parent="Bells/EastHill" instance=ExtResource("bell")]
+position = Vector3(72.54999, 7.727831, 4.0)
+rotation = Vector3(0.490564, -0.047626, -0.189722)
+metal = 1
+
+[node name="Slope02" parent="Bells/EastHill" instance=ExtResource("bell")]
+position = Vector3(71.45001, 5.975056, 7.3)
+rotation = Vector3(0.537339, -0.026935, -0.097757)
+metal = 0
+
+[node name="Slope03" parent="Bells/EastHill" instance=ExtResource("bell")]
+position = Vector3(72.54999, 5.825712, 7.3)
+rotation = Vector3(0.520346, -0.038167, -0.143145)
+metal = 1
+
+[node name="Slope04" parent="Bells/EastHill" instance=ExtResource("bell")]
+position = Vector3(71.45001, 4.054394, 10.6)
+rotation = Vector3(0.4936, -0.000061, -0.000243)
+metal = 0
+
+[node name="Slope05" parent="Bells/EastHill" instance=ExtResource("bell")]
+position = Vector3(72.54999, 4.006756, 10.6)
+rotation = Vector3(0.470859, -0.024657, -0.102703)
+metal = 1
+
+[node name="Slope06" parent="Bells/EastHill" instance=ExtResource("bell")]
+position = Vector3(71.45001, 2.556984, 13.9)
+rotation = Vector3(0.346274, 0.011823, 0.067581)
+metal = 0
+
+[node name="Slope07" parent="Bells/EastHill" instance=ExtResource("bell")]
+position = Vector3(72.54999, 2.642414, 13.9)
+rotation = Vector3(0.280587, 0.011441, 0.080972)
+metal = 1
+
+[node name="Slope08" parent="Bells/EastHill" instance=ExtResource("bell")]
+position = Vector3(71.45001, 1.881832, 17.2)
+rotation = Vector3(0.050899, 0.00491, 0.192277)
+metal = 0
+
+[node name="Slope09" parent="Bells/EastHill" instance=ExtResource("bell")]
+position = Vector3(72.54999, 2.09626, 17.2)
+rotation = Vector3(0.029102, 0.002932, 0.200776)
+metal = 1
