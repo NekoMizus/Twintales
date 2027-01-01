@@ -29,8 +29,8 @@ func isolate_input() -> void:
 	for action in InputMap.get_actions():
 		for binding in InputMap.action_get_events(action):
 			if action == &"celebrate" and binding is InputEventJoypadButton:
-				check(binding.device == -1 and binding.button_index == JOY_BUTTON_DPAD_UP,
-						"celebrate uses only D-pad Up on all controllers")
+				check(binding.device == test_pad and binding.button_index == JOY_BUTTON_DPAD_DOWN,
+						"standard emote direction")
 			if binding is InputEventJoypadMotion or binding is InputEventJoypadButton:
 				binding.device = test_pad
 
@@ -240,9 +240,15 @@ func run() -> void:
 	await step()
 	check(m.clip == "hurt", "damage resumes after invulnerability")
 	await reset()
-	await press_button(JOY_BUTTON_DPAD_UP)
+	for button in [JOY_BUTTON_Y, JOY_BUTTON_B, JOY_BUTTON_DPAD_UP, JOY_BUTTON_DPAD_DOWN]:
+		await press_button(button)
+		check(m.clip == "idle" and not p.reaction.active, "unused face buttons and bare directions")
+	Input.action_press("crouch")
+	await step(20)
+	await press_button(JOY_BUTTON_DPAD_DOWN)
 	await step(62)
-	check(m.clip=="celebrate" and m.face.channels[0]==2,"D-pad Up celebrates")
+	Input.action_release("crouch")
+	check(m.clip=="celebrate" and m.face.channels[0]==2,"crouch + D-pad Down celebrates")
 	await step(40)
 	check(m.clip=="idle","celebrate recovery")
 	await reset(Vector3(0,0,-1.))
@@ -1706,7 +1712,8 @@ func tail_whip() -> void:
 	await step()
 	trigger.axis_value = 0.
 	event(trigger)
-	check(m.clip == "tail_whip", "right trigger")
+	check(m.clip == "idle", "right trigger unused")
+	await tap("attack")
 	await step(10)
 	await tap("tail_whip")
 	await step(16)
@@ -1778,11 +1785,13 @@ func tail_whip() -> void:
 func bindings() -> void:
 	await reset()
 	var key := InputEventKey.new()
+	Input.action_press("crouch")
 	key.physical_keycode = KEY_C
 	key.pressed = true
 	event(key)
 	await step()
-	check(m.clip == "celebrate", "keyboard C")
+	check(m.clip == "celebrate", "keyboard Z + C")
+	Input.action_release("crouch")
 	key.pressed = false
 	event(key)
 	await step()

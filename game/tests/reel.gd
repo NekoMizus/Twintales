@@ -43,7 +43,7 @@ func prepare(shot: int) -> void:
 			p.reset_at(Vector3(0,0,-1.35), -PI*.5)
 
 func drive(shot: int, frame: int) -> void:
-	for action in ["jump","celebrate"]:
+	for action in ["jump","crouch","celebrate"]:
 		Input.action_release(action)
 	match shot:
 		1:
@@ -83,9 +83,13 @@ func drive(shot: int, frame: int) -> void:
 			if frame==162: Input.action_release("pan_left")
 		8:
 			if frame==23: p.take_damage()
-			if frame==81: Input.action_press("celebrate")
+			if frame==81:
+				Input.action_press("crouch")
+				Input.action_press("celebrate")
 		9:
-			if frame==1: Input.action_press("celebrate")
+			if frame==1:
+				Input.action_press("crouch")
+				Input.action_press("celebrate")
 
 func frame_subject(shot: int) -> void:
 	var target: Vector3 = p.position

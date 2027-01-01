@@ -15,16 +15,17 @@ func check(ok: bool, label: String) -> void:
 		push_error("%d tails: %s" % [pip.tail_count, label])
 		failures += 1
 
-func send(device: int, down: bool, axis := false) -> void:
-	var event
-	if axis:
-		event = InputEventJoypadMotion.new()
-		event.axis = JOY_AXIS_RIGHT_X
-		event.axis_value = -1.0 if down else 0.0
+func send(device: int, down: bool) -> void:
+	if down:
+		Input.action_press("crouch")
 	else:
-		event = InputEventJoypadButton.new()
-		event.button_index = JOY_BUTTON_Y
-		event.pressed = down
+		Input.action_release("crouch")
+	send_up(device, down)
+
+func send_up(device: int, down: bool) -> void:
+	var event := InputEventJoypadButton.new()
+	event.button_index = JOY_BUTTON_BACK if device == N64 else JOY_BUTTON_DPAD_UP
+	event.pressed = down
 	event.device = device
 	Input.parse_input_event(event)
 	Input.flush_buffered_events()
@@ -92,6 +93,42 @@ func check_plants() -> void:
 				"planted " + side)
 	check(rig.get_bone_pose(0).is_equal_approx(rig.get_bone_rest(0)), "stationary root")
 
+func send_axis(device: int, axis: JoyAxis, value: float) -> void:
+	var event := InputEventJoypadMotion.new()
+	event.device = device
+	event.axis = axis
+	event.axis_value = value
+	Input.parse_input_event(event)
+	Input.flush_buffered_events()
+
+func chords(level) -> void:
+	send_up(PS, true)
+	await step(3)
+	Input.action_press("crouch")
+	await step(10)
+	check(not pip.reaction.active, "Up before crouch does not transform")
+	send_up(PS, false)
+	await step(2)
+	var pitch: float = level.pitch
+	send_axis(N64, JOY_AXIS_RIGHT_Y, -1.0)
+	await step(8)
+	check(pip._coat_elapsed > 0 and level.pitch == pitch, "adapter C-Up without tilt")
+	Input.action_release("crouch")
+	await step(1)
+	check(pip._coat_elapsed == 0 and not pip._spotted, "releasing crouch cancels")
+	send_axis(N64, JOY_AXIS_RIGHT_Y, 0.0)
+	await step(15)
+	for axis in [JOY_AXIS_TRIGGER_RIGHT, JOY_AXIS_RIGHT_Y]:
+		send_axis(N64, JOY_AXIS_TRIGGER_LEFT, 1.0)
+		await step(20)
+		pitch = level.pitch
+		send_axis(N64, axis, 1.0)
+		await step(5)
+		check(pip.motion.clip == "celebrate" and level.pitch == pitch, "C-Down celebrates without tilt")
+		send_axis(N64, axis, 0.0)
+		send_axis(N64, JOY_AXIS_TRIGGER_LEFT, 0.0)
+		await step(100)
+
 func run() -> void:
 	PADS.bind_buttons({PS: PADS.layout("DualSense", {}), N64: PADS.layout("Nintendo N64 Controller", {})})
 	for count in [2, 3, 4]:
@@ -104,12 +141,13 @@ func run() -> void:
 		await step(3)
 		check_fur(pip, false)
 		for device in [PS, N64]:
-			send(device, true, true)
+			send_axis(device, JOY_AXIS_RIGHT_X, -1.0)
 			check(Input.is_action_pressed("pan_left") and not Input.is_action_pressed("transform_coat")
 					and not Input.is_action_pressed("kitsunebi"), "right stick only pans")
-			send(device, false, true)
+			send_axis(device, JOY_AXIS_RIGHT_X, 0.0)
 		await process_frame
 		if count >= 3:
+			await chords(level)
 			# Entering the unlocked state while already held needs a fresh edge.
 			pip.tail_count = 2
 			send(PS, true)
@@ -201,10 +239,10 @@ func movement() -> void:
 	await process_frame
 	Input.action_release("attack")
 	await step(7)
-	check(pip.motion.clip == "tail_whip_run", "whip during hold")
+	check(pip.motion.clip == "run", "no melee without a fire target")
 	for i in 14:
 		await process_frame
-		compare_moving(twin, true)
+		compare_moving(twin, false)
 	check_fur(pip, false)
 	send(PS, false)
 	await step(5)

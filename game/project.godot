@@ -418,7 +418,7 @@ transform_coat={
 "resource_local_to_scene": false,
 "resource_name": "",
 "device": -1,
-"button_index": 3,
+"button_index": 11,
 "pressure": 0.0,
 "pressed": false,
 "script": null
@@ -442,14 +442,6 @@ kitsunebi={
 "unicode": 0,
 "location": 0,
 "echo": false,
-"script": null
-), Object(InputEventJoypadButton,
-"resource_local_to_scene": false,
-"resource_name": "",
-"device": -1,
-"button_index": 1,
-"pressure": 0.0,
-"pressed": false,
 "script": null
 )]
 }
@@ -483,13 +475,6 @@ tail_whip={
 "unicode": 0,
 "location": 0,
 "echo": false,
-"script": null
-), Object(InputEventJoypadMotion,
-"resource_local_to_scene": false,
-"resource_name": "",
-"device": -1,
-"axis": 5,
-"axis_value": 1.0,
 "script": null
 )]
 }
@@ -573,7 +558,7 @@ celebrate={
 "resource_local_to_scene": false,
 "resource_name": "",
 "device": -1,
-"button_index": 11,
+"button_index": 12,
 "pressure": 0.0,
 "pressed": false,
 "script": null

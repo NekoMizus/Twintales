@@ -24,9 +24,13 @@ func step(ticks := 1) -> void:
 		await process_frame
 
 func tap(action: StringName, ticks := 1) -> void:
+	if action == &"transform_coat":
+		Input.action_press("crouch")
 	Input.action_press(action)
 	await step(ticks)
 	Input.action_release(action)
+	if action == &"transform_coat":
+		Input.action_release("crouch")
 
 func fire():
 	for child in pip.get_children():
@@ -53,16 +57,20 @@ func run() -> void:
 		pip.attack_hit.connect(func(body, move, damage): hits.append([body, move, damage]))
 		await step(3)
 		check(pip.black_form_duration == 60.0, "default duration")
-		await tap("kitsunebi")
+		await tap("attack")
 		check(not pip._cast_target, "normal coat")
+		Input.action_press("crouch")
 		Input.action_press("transform_coat")
 		await step(7)
 		check(pip.motion.face.spotted and not pip._spotted, "flash during entry")
-		await tap("kitsunebi")
+		await tap("attack")
 		check(not pip._cast_target, "flash gives no attack")
+		Input.action_release("crouch")
 		Input.action_release("transform_coat")
 		await step(14)
 		check(not pip._spotted and pip._black_left == 0, "canceled entry")
+		level.restart()
+		await step(3)
 		await tap("transform_coat", 60)
 		check(pip._spotted and pip._black_left == 60.0, "clock starts on switch")
 		await step(26)
@@ -79,12 +87,17 @@ func run() -> void:
 
 func chase(count: int) -> void:
 	var device := 5 if count == 3 else 6
-	var code := JOY_BUTTON_B if count == 3 else JOY_BUTTON_BACK
+	var code := JOY_BUTTON_X if count == 3 else JOY_BUTTON_B
+	if count == 3:
+		for unused in [JOY_BUTTON_B, JOY_BUTTON_Y]:
+			button(device, unused, true)
+			await step()
+			button(device, unused, false)
+			check(not pip._cast_target and not pip.reaction.active, "Circle and Triangle unused")
 	button(device, code, true)
-	check(Input.is_action_pressed("kitsunebi") and not Input.is_action_pressed("attack"),
-			"Circle or native C-Up")
+	check(Input.is_action_pressed("attack"), "Square or N64 B")
 	await step(8)
-	check(fire() == null and pip._cast_target != null, "windup")
+	check(fire() == null and pip._cast_target != null and pip.motion.clip == "idle", "windup without melee")
 	await step()
 	var shot = fire()
 	if not shot:
@@ -117,10 +130,10 @@ func targeting() -> void:
 	high.set_physics_process(false)
 	await step()
 	pip.kitsunebi_range = 3.8
-	await tap("kitsunebi")
+	await tap("attack")
 	check(not pip._cast_target and pip._cast_time == 0, "both outside 3D range")
 	pip.kitsunebi_range = 9.0
-	await tap("kitsunebi")
+	await tap("attack")
 	check(pip._cast_target and pip._cast_target.body == rat, "nearer ground rat in 3D")
 	high.position = Vector3(0, 1, -2)
 	await step(8)
@@ -134,7 +147,7 @@ func targeting() -> void:
 	check(hits == [[rat, &"kitsunebi", 1]] and high.health == 3, "pass through second hurtbox")
 	hits.clear()
 	high.position = Vector3(0, 1.6, -3)
-	await tap("kitsunebi", 9)
+	await tap("attack", 9)
 	check(fire() and fire().target.body == high, "nearer elevated enemy")
 	check(pip._bone_point("Paw.R").distance_to(low_hand) < 0.04, "same forward point")
 	for i in 40:
@@ -153,16 +166,16 @@ func targeting() -> void:
 	wall.add_child(shape)
 	level.add_child(wall)
 	await step()
-	await tap("kitsunebi", 4)
+	await tap("attack", 4)
 	check(pip._cast_target and pip._cast_target.body == rat, "ignore occluded nearer enemy")
 	rat.take_damage(10)
 	await step(6)
 	check(not fire() and pip._cast_time == 0, "death before release")
-	await tap("kitsunebi")
+	await tap("attack")
 	check(not pip._cast_target, "only dead and blocked enemies")
 	wall.position.x = 9
 	await step()
-	await tap("kitsunebi", 10)
+	await tap("attack", 10)
 	check(fire() != null, "clear launch")
 	wall.position.x = 1.5
 	await step(35)
@@ -172,19 +185,19 @@ func targeting() -> void:
 	shape.shape.size = Vector3(1.5, 4, 0.02)
 	high.position = Vector3(3, 1, 0)
 	await step()
-	await tap("kitsunebi", 5)
+	await tap("attack", 5)
 	check(pip._cast_target != null, "open sight line beside wall")
 	await step(21)
 	check(not fire() and not hits, "no launch through the wall beside the hand")
 	wall.free()
-	await tap("kitsunebi", 11)
+	await tap("attack", 11)
 	check(fire() != null, "second launch")
 	high.queue_free()
 	await step(18)
 	check(not fire() and not hits, "despawn in flight")
 	rat.reset()
 	pip.kitsunebi_lifetime = 0.05
-	await tap("kitsunebi", 16)
+	await tap("attack", 16)
 	check(not fire() and not hits, "lifetime")
 	pip.kitsunebi_lifetime = 2.5
 	await step(12)
@@ -192,7 +205,7 @@ func targeting() -> void:
 	await step(21)
 	var speed: float = pip.speed
 	Input.action_press("pan_left")
-	await tap("kitsunebi", 9)
+	await tap("attack", 9)
 	check(fire() and level.yaw > 0 and pip.speed >= speed - 0.01 and pip.motion.clip == "run",
 			"live momentum, camera and steps")
 	Input.action_release("pan_left")
@@ -209,21 +222,23 @@ func expiry() -> void:
 	await step(26)
 	check(not pip._spotted, "manual return")
 	pip.black_form_duration = 9.0 / 60.0
+	Input.action_press("crouch")
 	Input.action_press("transform_coat")
 	await step(18)
-	await tap("kitsunebi", 9)
+	await tap("attack", 9)
 	check(not fire() and pip._black_left == 0 and pip._coat_elapsed > 0, "expiry wins release tick")
 	await step(2)
-	await tap("kitsunebi")
+	await tap("attack")
 	check(not pip._cast_target, "no attack during forced return")
 	await step(44)
 	check(not pip._spotted and not pip.reaction.active, "held transform cannot reenter")
+	Input.action_release("crouch")
 	Input.action_release("transform_coat")
 	await step()
 	pip.black_form_duration = 11.0 / 60.0
 	pip.kitsunebi_damage = 2
 	await tap("transform_coat", 18)
-	await tap("kitsunebi", 9)
+	await tap("attack", 9)
 	check(fire() != null, "release before timeout")
 	await step(22)
 	check(not pip._spotted and fire(), "flight outlives automatic return")

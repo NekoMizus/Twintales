@@ -148,7 +148,10 @@ func _physics_process(dt: float) -> void:
 	if view != &"" or _recenter_progress < 1.0:
 		_recenter_progress = minf(1.0, _recenter_progress + dt / recenter_duration) if recenter_duration > 0.0 else 1.0
 		yaw = lerpf(_recenter_from, _recenter_target, smoothstep(0.0, 1.0, _recenter_progress))
-	pitch = clampf(pitch + Input.get_axis("tilt_up", "tilt_down") * dt * 64., 4., 52.)
+	# On N64 adapters the vertical C buttons also drive camera tilt.
+	if not (Input.is_action_pressed("crouch") and (
+			Input.is_action_pressed("transform_coat") or Input.is_action_pressed("celebrate"))):
+		pitch = clampf(pitch + Input.get_axis("tilt_up", "tilt_down") * dt * 64., 4., 52.)
 	# The ordinary orbit can lift over an obstruction. Under an arch that
 	# would put a roof between the camera and Pip, so look through the opening.
 	if _passage_freedom < 1.0:

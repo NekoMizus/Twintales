@@ -237,13 +237,18 @@ func reset_at(point: Vector3, yaw := 0.0, arrival := false) -> void:
 func _physics_process(dt: float) -> void:
 	_invulnerable_left = maxf(0.0, _invulnerable_left - dt)
 	_update_shoulder_view()
+	var cast := false
 	if read_input:
 		var incoming := velocity
-		_move(dt)
+		var attack := Input.is_action_just_pressed("attack") or Input.is_action_just_pressed("tail_whip")
+		if attack and is_on_floor() and inspect.is_valid():
+			attack = not inspect.call()
+		cast = attack and _spotted
+		_move(dt, attack and not _spotted)
 		_update_bank(incoming)
 	# Resolve expiry before testing this tick's release.
 	_update_coat(dt)
-	_update_kitsunebi(dt)
+	_update_kitsunebi(dt, cast)
 	# The shoes keep the skid pose long after they stop sliding.
 	var sliding: bool = read_input and motion.clip == &"skid" and _braking and speed > 0.04
 	for puff in _skid_dust:
@@ -271,7 +276,8 @@ func _update_coat(dt: float) -> void:
 			motion.face.set_spotted(_spotted)
 			_coat_elapsed = 0.0
 		return
-	if not expired and not Input.is_action_pressed(&"transform_coat"):
+	var holding := Input.is_action_pressed("crouch") and Input.is_action_pressed("transform_coat")
+	if not expired and not holding:
 		if _coat_elapsed > 0.0:
 			reaction.cancel(_coat_elapsed, transform_hold_duration)
 			_coat_elapsed = 0.0
@@ -298,13 +304,13 @@ func _update_coat(dt: float) -> void:
 	var blink := (progress >= 0.1 and progress < 0.2) or (progress >= 0.5 and progress < 0.75)
 	motion.face.set_spotted(not _spotted if blink else _spotted)
 
-func _update_kitsunebi(dt: float) -> void:
+func _update_kitsunebi(dt: float, attack: bool) -> void:
 	if not read_input or not _spotted or _black_left <= 0.0:
 		_cast_target = null
 		_cast_time = 0.0
 		return
 	if _cast_time == 0.0:
-		if not Input.is_action_just_pressed(&"kitsunebi"):
+		if not attack and not Input.is_action_just_pressed(&"kitsunebi"):
 			return
 		_cast_target = Kitsunebi.nearest(self, kitsunebi_range)
 		if not _cast_target:
@@ -487,7 +493,7 @@ func _move_bank(dt: float, target: Vector3) -> void:
 		_airborne = true
 		motion.tick(&"fall", dt, 1.0, 0., .07)
 
-func _move(dt: float) -> void:
+func _move(dt: float, attack: bool) -> void:
 	var stick := Input.get_vector("left", "right", "forward", "back")
 	var aim := _movement_aim(stick, dt)
 	var target := aim * (walk_speed if Input.is_action_pressed("walk") else run_speed)
@@ -495,10 +501,12 @@ func _move(dt: float) -> void:
 	var grounded := is_on_floor()
 	var turn := 0.0
 	var pose: StringName = motion.clip
-	var attack := Input.is_action_just_pressed("attack") or Input.is_action_just_pressed("tail_whip")
-	if attack and grounded and inspect.is_valid():
-		attack = not inspect.call()
 	var crouch_held := Input.is_action_pressed("crouch")
+	var celebrate := crouch_held and Input.is_action_just_pressed("celebrate")
+	# Let the full-body emote finish and keep the coat reaction over live movement.
+	if celebrate or (pose == &"celebrate" and not motion.finished()) or (
+			tail_count >= 3 and (Input.is_action_just_pressed("transform_coat") or _coat_elapsed > 0.0)):
+		crouch_held = false
 	if not crouch_held:
 		_dive_held = false
 	# Holding the sweep chord must not start a crouch slide on recovery.
@@ -507,7 +515,7 @@ func _move(dt: float) -> void:
 	var tucked: bool = pose in [&"crouch_down", &"crouch", &"crawl", &"tail_sweep"] or pose in motion.CROUCH_TURNS
 	if not tucked or not crouch_held or Input.is_action_just_pressed("crouch"):
 		_crawl_ready = false
-	var pound := _airborne and not tucked and Input.is_action_just_pressed("crouch")
+	var pound := _airborne and not tucked and crouch_held and Input.is_action_just_pressed("crouch")
 	_buffer = JUMP_BUFFER if Input.is_action_just_pressed("jump") else maxf(0.0, _buffer - dt)
 	# A fall or dive keeps the jump until Pip actually uses it.
 	var jump := health > 0 and _buffer > 0.0 and not _jump_spent and (grounded or _airborne)
@@ -690,7 +698,7 @@ func _move(dt: float) -> void:
 		# Very brief compression over moving feet. Input and travel always stay live.
 		if pose != &"land" or motion.seconds >= 1.0/30.0 - 0.00001:
 			pose = _gait(speed)
-	elif Input.is_action_just_pressed("celebrate"):
+	elif celebrate:
 		pose = &"celebrate"
 	elif _idle > GLANCE_DELAY:
 		pose = &"idle_fidget"

@@ -1,0 +1,53 @@
+id: "0028"
+started_at: "2027-01-01T07:01:48.995Z"
+prompt: "Okay so we're gonna fix up some of the buttoning. First, the triangle transformation should only work when holding crouch and then pressing d-pad up for playstation or xbox (or c up on nintendo), we're going to move the emote to crouch + D-pad/C down, we're gonna make the attack button do the kitsune-bi attack while transformed. Triangle should do nothing, circle should do nothing R2 should do nothing. The goal here is to make this N64 controller-native so we need to take the button count into consideration and since you don't have access to the D-pad when playing on N64, you're much more limited in options."
+client: "Codex 0.180.0"
+provider: "openai"
+agents:
+  primary:
+    model: "gpt-6.3-astra"
+    reasoning_effort: "medium"
+  reviewer:
+    role: "Independent privacy review"
+    model: null
+    reasoning_effort: null
+    status: "skipped"
+    finding: null
+references:
+  skills_used:
+    - "record-history"
+  hooks_observed: []
+  instruction_files_consulted:
+    - "AGENTS.md"
+  mcp: []
+usage:
+  source: "Codex token_count events, cumulative totals minus prior turns"
+  scope: "Current turn through as_of, including repeated context. Cached input and reasoning output are subsets of input and output respectively. Later calls and the final response are excluded."
+  primary:
+    as_of: "2027-01-01T07:04:35.568Z"
+    input_tokens: 990990
+    cached_input_tokens: 946941
+    cache_write_input_tokens: 0
+    output_tokens: 6227
+    reasoning_output_tokens: 601
+    total_tokens: 997217
+  reviewer:
+    as_of: null
+    input_tokens: null
+    cached_input_tokens: null
+    cache_write_input_tokens: null
+    output_tokens: null
+    reasoning_output_tokens: null
+    total_tokens: null
+  combined:
+    input_tokens: 990990
+    cached_input_tokens: 946941
+    cache_write_input_tokens: 0
+    output_tokens: 6227
+    reasoning_output_tokens: 601
+    total_tokens: 997217
+changes:
+  created:
+    - "history/0028.yaml"
+  committed: false
+  pushed: false

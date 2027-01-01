@@ -2,14 +2,14 @@ extends Node
 
 # Godot names the face positions after Xbox buttons. Follow the printed A/B
 # labels on Nintendo pads and keep Cross/Square on PlayStation.
-# Native SDL N64 reports C-Left as north and C-Up as Back. Leave both
-# right stick axes exclusively on the camera, including on adapters.
-const STANDARD := {&"jump": JOY_BUTTON_A, &"attack": JOY_BUTTON_X, &"transform_coat": JOY_BUTTON_Y,
-		&"kitsunebi": JOY_BUTTON_B}
-const SWITCH := {&"jump": JOY_BUTTON_B, &"attack": JOY_BUTTON_A}
-const N64 := {&"jump": JOY_BUTTON_A, &"attack": JOY_BUTTON_B, &"transform_coat": JOY_BUTTON_Y,
-		&"kitsunebi": JOY_BUTTON_BACK}
-const WII := {&"jump": JOY_BUTTON_A, &"attack": JOY_BUTTON_B}
+const STANDARD := {&"jump": JOY_BUTTON_A, &"attack": JOY_BUTTON_X,
+		&"transform_coat": JOY_BUTTON_DPAD_UP, &"celebrate": JOY_BUTTON_DPAD_DOWN}
+const SWITCH := {&"jump": JOY_BUTTON_B, &"attack": JOY_BUTTON_A,
+		&"transform_coat": JOY_BUTTON_DPAD_UP, &"celebrate": JOY_BUTTON_DPAD_DOWN}
+# Native SDL maps C-Up to Back and C-Down to the right trigger axis.
+const N64 := {&"jump": JOY_BUTTON_A, &"attack": JOY_BUTTON_B, &"transform_coat": JOY_BUTTON_BACK}
+const WII := {&"jump": JOY_BUTTON_A, &"attack": JOY_BUTTON_B,
+		&"transform_coat": JOY_BUTTON_DPAD_UP, &"celebrate": JOY_BUTTON_DPAD_DOWN}
 
 func _ready() -> void:
 	Input.joy_connection_changed.connect(_refresh.unbind(2))
@@ -42,7 +42,7 @@ static func bind_buttons(pads: Dictionary) -> void:
 		pads = {-1: STANDARD}
 	for action in STANDARD:
 		for event in InputMap.action_get_events(action):
-			if event is InputEventJoypadButton:
+			if event is InputEventJoypadButton or event is InputEventJoypadMotion:
 				InputMap.action_erase_event(action, event)
 		for device in pads:
 			if not pads[device].has(action):
@@ -51,3 +51,16 @@ static func bind_buttons(pads: Dictionary) -> void:
 			button.device = device
 			button.button_index = pads[device][action]
 			InputMap.action_add_event(action, button)
+	for device in pads:
+		if pads[device] == N64:
+			_bind_axis(device, &"celebrate", JOY_AXIS_TRIGGER_RIGHT, 1.0)
+			# Some adapters expose the C buttons as a right stick.
+			_bind_axis(device, &"transform_coat", JOY_AXIS_RIGHT_Y, -1.0)
+			_bind_axis(device, &"celebrate", JOY_AXIS_RIGHT_Y, 1.0)
+
+static func _bind_axis(device: int, action: StringName, axis: JoyAxis, value: float) -> void:
+	var event := InputEventJoypadMotion.new()
+	event.device = device
+	event.axis = axis
+	event.axis_value = value
+	InputMap.action_add_event(action, event)
