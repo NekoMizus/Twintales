@@ -240,7 +240,7 @@ func run() -> void:
 	await step()
 	check(m.clip == "hurt", "damage resumes after invulnerability")
 	await reset()
-	for button in [JOY_BUTTON_Y, JOY_BUTTON_B, JOY_BUTTON_DPAD_UP, JOY_BUTTON_DPAD_DOWN]:
+	for button in [JOY_BUTTON_Y, JOY_BUTTON_B, JOY_BUTTON_DPAD_DOWN]:
 		await press_button(button)
 		check(m.clip == "idle" and not p.reaction.active, "unused face buttons and bare directions")
 	Input.action_press("crouch")

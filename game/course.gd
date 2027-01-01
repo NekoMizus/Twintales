@@ -17,6 +17,7 @@ signal restarted
 var yaw := 0.0
 var _recenter_from := 0.0
 var _recenter_target := 0.0
+var _looking := false
 var _held_view := &""
 var _recenter_progress := 1.0
 var distant := false
@@ -129,6 +130,39 @@ func _physics_process(dt: float) -> void:
 		arrive_at(_excursion)
 	elif pip.position.y < reset_height or pip.is_defeated():
 		_respawn()
+	if pip.first_person:
+		_look_around(dt)
+	else:
+		_orbit(dt)
+	if _looking != pip.first_person:
+		_looking = pip.first_person
+		camera.reset_physics_interpolation()
+	_passage_freedom = 1.0
+	var impact := 1.0
+	if pip.motion.clip == &"ground_pound_land":
+		impact = minf(pip.motion.seconds / 0.20, 1.0)
+	for mat in _mats:
+		mat.set_shader_parameter("shadow_center", pip.position)
+		mat.set_shader_parameter("impact", impact)
+	for surface in get_tree().get_nodes_in_group(&"landing_surfaces"):
+		surface.material_override.set_shader_parameter("shadow_center", pip.global_position)
+		surface.material_override.set_shader_parameter("impact", impact)
+
+func _look_around(dt: float) -> void:
+	if not _looking:
+		_held_view = &""
+		_recenter_progress = 1.0
+		camera.rotation = Vector3(0.0, pip.model.rotation.y - PI, 0.0)
+	camera.position = pip.position + Vector3.UP * 1.0
+	var look := Input.get_vector("left", "right", "forward", "back")
+	look.x += Input.get_axis("pan_left", "pan_right")
+	if not Input.is_action_pressed("transform_coat"):
+		look.y += Input.get_axis("tilt_up", "tilt_down")
+	camera.rotation.y -= clampf(look.x, -1.0, 1.0) * 2.7 * dt
+	camera.rotation.x = clampf(camera.rotation.x - clampf(look.y, -1.0, 1.0) * 1.8 * dt,
+			deg_to_rad(-85.0), deg_to_rad(85.0))
+
+func _orbit(dt: float) -> void:
 	if Input.is_action_just_pressed("distance"):
 		distant = not distant
 	var pan := Input.get_axis("pan_left", "pan_right")
@@ -149,8 +183,8 @@ func _physics_process(dt: float) -> void:
 		_recenter_progress = minf(1.0, _recenter_progress + dt / recenter_duration) if recenter_duration > 0.0 else 1.0
 		yaw = lerpf(_recenter_from, _recenter_target, smoothstep(0.0, 1.0, _recenter_progress))
 	# On N64 adapters the vertical C buttons also drive camera tilt.
-	if not (Input.is_action_pressed("crouch") and (
-			Input.is_action_pressed("transform_coat") or Input.is_action_pressed("celebrate"))):
+	if not Input.is_action_pressed("transform_coat") and not (
+			Input.is_action_pressed("crouch") and Input.is_action_pressed("celebrate")):
 		pitch = clampf(pitch + Input.get_axis("tilt_up", "tilt_down") * dt * 64., 4., 52.)
 	# The ordinary orbit can lift over an obstruction. Under an arch that
 	# would put a roof between the camera and Pip, so look through the opening.
@@ -163,16 +197,6 @@ func _physics_process(dt: float) -> void:
 		_lift = minf(_lift, 85.0 * _passage_freedom)
 	pip.camera_yaw = yaw
 	_follow(dt)
-	_passage_freedom = 1.0
-	var impact := 1.0
-	if pip.motion.clip == &"ground_pound_land":
-		impact = minf(pip.motion.seconds / 0.20, 1.0)
-	for mat in _mats:
-		mat.set_shader_parameter("shadow_center", pip.position)
-		mat.set_shader_parameter("impact", impact)
-	for surface in get_tree().get_nodes_in_group(&"landing_surfaces"):
-		surface.material_override.set_shader_parameter("shadow_center", pip.global_position)
-		surface.material_override.set_shader_parameter("impact", impact)
 
 func _follow(dt: float) -> void:
 	var distance := 8.0 if distant else 4.4

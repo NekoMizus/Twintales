@@ -119,6 +119,13 @@ var max_health: int:
 @onready var _jump_dust: CPUParticles3D = $JumpDust
 @onready var _land_dust: CPUParticles3D = $LandDust
 @onready var _default_snap := floor_snap_length
+var first_person := false:
+	set(active):
+		if first_person == active:
+			return
+		first_person = active
+		model.visible = not active
+
 var camera_yaw := 0.0
 ## A nearby readable object can consume a standing attack before combat starts.
 var inspect: Callable
@@ -189,6 +196,7 @@ func _ready() -> void:
 	_shoe.radius = 0.22
 
 func reset_at(point: Vector3, yaw := 0.0, arrival := false) -> void:
+	first_person = false
 	_bank = Vector3.ZERO
 	floor_snap_length = _default_snap
 	global_position = point
@@ -236,9 +244,28 @@ func reset_at(point: Vector3, yaw := 0.0, arrival := false) -> void:
 
 func _physics_process(dt: float) -> void:
 	_invulnerable_left = maxf(0.0, _invulnerable_left - dt)
-	_update_shoulder_view()
+	# Bare Up looks around. Crouch + Up remains the coat command.
+	if not read_input:
+		first_person = false
+	elif Input.is_action_just_pressed("transform_coat") and not Input.is_action_pressed("crouch"):
+		if first_person:
+			first_person = false
+			hold_heading()
+			_release_brake = true
+		elif is_on_floor() and _recoil <= 0.0 and _bank.is_zero_approx() and motion.clip in [
+				&"idle", &"idle_fidget", &"walk", &"run", &"skid", &"land"]:
+			first_person = true
+			velocity = Vector3.ZERO
+			speed = 0.0
+			_braking = false
+			_buffer = 0.0
+			_release_stick = Vector2.ZERO
+			shoulder_view = &""
+			motion.seek_clip(&"idle", 0.0)
+	if not first_person:
+		_update_shoulder_view()
 	var cast := false
-	if read_input:
+	if read_input and not first_person:
 		var incoming := velocity
 		var attack := Input.is_action_just_pressed("attack") or Input.is_action_just_pressed("tail_whip")
 		if attack and is_on_floor() and inspect.is_valid():
@@ -276,7 +303,7 @@ func _update_coat(dt: float) -> void:
 			motion.face.set_spotted(_spotted)
 			_coat_elapsed = 0.0
 		return
-	var holding := Input.is_action_pressed("crouch") and Input.is_action_pressed("transform_coat")
+	var holding := not first_person and Input.is_action_pressed("crouch") and Input.is_action_pressed("transform_coat")
 	if not expired and not holding:
 		if _coat_elapsed > 0.0:
 			reaction.cancel(_coat_elapsed, transform_hold_duration)
@@ -305,7 +332,7 @@ func _update_coat(dt: float) -> void:
 	motion.face.set_spotted(not _spotted if blink else _spotted)
 
 func _update_kitsunebi(dt: float, attack: bool) -> void:
-	if not read_input or not _spotted or _black_left <= 0.0:
+	if first_person or not read_input or not _spotted or _black_left <= 0.0:
 		_cast_target = null
 		_cast_time = 0.0
 		return
@@ -389,6 +416,7 @@ func take_damage(amount := 1, push_direction := Vector3.ZERO) -> void:
 	if not is_on_floor() or _planting() or motion.clip == &"roll":
 		return
 	_trails.clear()
+	first_person = false
 	_recoil = 0.26
 	_invulnerable_left = HIT_INVULNERABILITY
 	push_direction.y = 0.0

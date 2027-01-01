@@ -101,6 +101,32 @@ func send_axis(device: int, axis: JoyAxis, value: float) -> void:
 	Input.parse_input_event(event)
 	Input.flush_buffered_events()
 
+func look_around(level, device: int) -> void:
+	var start: Transform3D = pip.model.global_transform
+	var camera: Camera3D = level.camera
+	send_up(device, true)
+	await step(2)
+	send_up(device, false)
+	check(pip.first_person and not pip.model.visible, "bare Up enters first person")
+	check((-camera.basis.z).dot(start.basis.z) > .99, "look along Pip's heading")
+	var eye := camera.position
+	check(eye.distance_to(pip.position + Vector3.UP) < .1, "eye height")
+	for action in ["forward", "right", "jump", "attack"]:
+		Input.action_press(action)
+	await step(20)
+	check(camera.rotation.x > .2 and camera.basis.z.x < -.2, "stick pans and tilts")
+	check(camera.position == eye and start.is_equal_approx(pip.model.global_transform)
+			and pip.motion.clip == "idle", "no movement or attack")
+	send_up(device, true)
+	await step(2)
+	send_up(device, false)
+	check(not pip.first_person and pip.model.visible and camera.position.distance_to(eye) > 1.,
+			"Up restores follow camera")
+	check(start.is_equal_approx(pip.model.global_transform), "held look stick stays neutral")
+	for action in ["forward", "right", "jump", "attack"]:
+		Input.action_release(action)
+	await step(2)
+
 func chords(level) -> void:
 	send_up(PS, true)
 	await step(3)
@@ -108,6 +134,12 @@ func chords(level) -> void:
 	await step(10)
 	check(not pip.reaction.active, "Up before crouch does not transform")
 	send_up(PS, false)
+	Input.action_release("crouch")
+	await step(2)
+	send_up(PS, true)
+	await step(1)
+	send_up(PS, false)
+	Input.action_press("crouch")
 	await step(2)
 	var pitch: float = level.pitch
 	send_axis(N64, JOY_AXIS_RIGHT_Y, -1.0)
@@ -141,6 +173,7 @@ func run() -> void:
 		await step(3)
 		check_fur(pip, false)
 		for device in [PS, N64]:
+			await look_around(level, device)
 			send_axis(device, JOY_AXIS_RIGHT_X, -1.0)
 			check(Input.is_action_pressed("pan_left") and not Input.is_action_pressed("transform_coat")
 					and not Input.is_action_pressed("kitsunebi"), "right stick only pans")
