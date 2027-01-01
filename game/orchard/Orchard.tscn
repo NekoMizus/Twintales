@@ -197,6 +197,10 @@ metal = 1
 [node name="Haystack" parent="Talismans" instance=ExtResource("star")]
 position = Vector3(-51, 10.25, -5)
 
+[node name="TreeFork" parent="Talismans" instance=ExtResource("star")]
+position = Vector3(-0.58, 18.8, -43.52)
+element = 0
+
 [node name="Coins" type="Node3D" parent="."]
 
 [node name="Silver01" parent="Coins" instance=ExtResource("coin")]
