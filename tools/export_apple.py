@@ -2,6 +2,7 @@
 
 blender -b art/Apple.blend --python-exit-code 1 -P tools/export_apple.py
 blender -b art/Heart.blend --python-exit-code 1 -P tools/export_apple.py
+blender -b art/Coin.blend --python-exit-code 1 -P tools/export_apple.py
 blender -b art/Bell.blend --python-exit-code 1 -P tools/export_apple.py
 """
 from pathlib import Path
@@ -10,8 +11,8 @@ from tempfile import TemporaryDirectory
 import bpy
 
 asset = Path(bpy.data.filepath).stem
-if asset not in {"Apple", "Heart", "Bell"}:
-    raise ValueError("Open Apple.blend, Heart.blend or Bell.blend to export the billboard")
+if asset not in {"Apple", "Heart", "Bell", "Coin"}:
+    raise ValueError("Open Apple.blend, Heart.blend, Bell.blend or Coin.blend to export the billboard")
 output = Path(__file__).resolve().parents[1] / "game" / asset.lower()
 source = bpy.data.scenes["Turntable"]
 billboard = bpy.data.scenes["Billboard"]
@@ -55,7 +56,7 @@ def bake_turn(filename: str) -> None:
 
 
 output.mkdir(exist_ok=True)
-if asset == "Bell":
+if asset in {"Bell", "Coin"}:
     # Both finishes are painted on the same turning shell.
     finish = bpy.data.materials["Burnished metal"].node_tree.nodes["Finish"]
     for metal in ("Silver", "Gold"):

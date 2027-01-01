@@ -1,0 +1,84 @@
+id: "0043"
+started_at: "2027-01-01T19:00:57.555Z"
+prompt: "Okay time for the second collectible. Coins. Specifically bitcoins. They should be in the shape of coins obviously, check out Donkey Kong 64 for reference. The logo should be the bitcoin logo. There should be a gold and a silver design for it, with the silver being collectable by Pip and the gold by Feliday. It should have a rotating sprite animation, see Donkey Kong 64 for this, and it should be taken into blender to build a billboard then brought over into godot. Like the bells, the UI element should only appear when they get collected and should only show the current amount you own (total, not per level. Only bells should show per level)."
+client: "Codex 0.180.0"
+provider: "openai"
+agents:
+  primary:
+    model: "gpt-6.3-astra"
+    reasoning_effort: "high"
+  reviewer:
+    role: "Independent privacy review"
+    model: null
+    reasoning_effort: null
+    status: "skipped"
+    finding: null
+references:
+  skills_used:
+    - "record-history"
+  hooks_observed: []
+  instruction_files_consulted:
+    - "AGENTS.md"
+    - "agents/01-brief.md"
+    - "agents/02-references.md"
+    - "agents/03-prop.md"
+    - "agents/04-topology.md"
+    - "agents/05-uv.md"
+    - "agents/06-paint.md"
+    - "agents/08-motion.md"
+    - "agents/09-collision.md"
+    - "agents/10-export.md"
+    - "agents/11-review.md"
+    - "agents/MODELS.md"
+    - "agents/notes/reference-index.md"
+  mcp: []
+usage:
+  source: "Codex token_count events, cumulative totals minus prior turns"
+  scope: "Current turn through as_of, including repeated context. Cached input and reasoning output are subsets of input and output respectively. Later calls and the final response are excluded."
+  primary:
+    as_of: "2027-01-01T19:08:12.947Z"
+    input_tokens: 3230946
+    cached_input_tokens: 3139390
+    cache_write_input_tokens: 0
+    output_tokens: 14065
+    reasoning_output_tokens: 2438
+    total_tokens: 3245011
+  reviewer:
+    as_of: null
+    input_tokens: null
+    cached_input_tokens: null
+    cache_write_input_tokens: null
+    output_tokens: null
+    reasoning_output_tokens: null
+    total_tokens: null
+  combined:
+    input_tokens: 3230946
+    cached_input_tokens: 3139390
+    cache_write_input_tokens: 0
+    output_tokens: 14065
+    reasoning_output_tokens: 2438
+    total_tokens: 3245011
+changes:
+  created:
+    - "art/Coin.blend"
+    - "art/Coin.gif"
+    - "game/MetalCounter.tscn"
+    - "game/coin/Coin.glb"
+    - "game/coin/Coin.glb.import"
+    - "game/coin/Gold.png"
+    - "game/coin/Gold.png.import"
+    - "game/coin/Pickup.tscn"
+    - "game/coin/Silver.png"
+    - "game/coin/Silver.png.import"
+    - "game/coin/Wallet.tscn"
+    - "game/coin/coin.gd"
+    - "game/coin/coin.gd.uid"
+    - "game/coin/wallet.gd"
+    - "game/coin/wallet.gd.uid"
+    - "game/metal_pickup.gd"
+    - "game/metal_pickup.gd.uid"
+    - "game/tests/coins.gd"
+    - "game/tests/coins.gd.uid"
+    - "history/0043.yaml"
+  committed: false
+  pushed: false

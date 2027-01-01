@@ -2,6 +2,7 @@ shader_type spatial;
 render_mode unshaded;
 
 uniform sampler2D frames : source_color, filter_linear, repeat_disable;
+uniform float frame_rate = 10.0;
 uniform float gray_brightness = 1.0;
 instance uniform bool grayed_out = false;
 
@@ -14,7 +15,7 @@ void vertex() {
 		MODELVIEW_MATRIX[3]
 	);
 
-	float frame = mod(floor(TIME * 10.0), 16.0);
+	float frame = mod(floor(TIME * frame_rate), 16.0);
 	UV = (UV + vec2(mod(frame, 4.0), floor(frame / 4.0))) / 4.0;
 }
 

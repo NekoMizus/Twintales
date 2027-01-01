@@ -1,0 +1,27 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://Pickup.tscn" id="base"]
+[ext_resource type="PackedScene" path="res://coin/Coin.glb" id="model"]
+[ext_resource type="Script" path="res://coin/coin.gd" id="coin"]
+[ext_resource type="Shader" path="res://apple/turn.gdshader" id="turn"]
+[ext_resource type="Texture2D" path="res://coin/Silver.png" id="silver"]
+[ext_resource type="Texture2D" path="res://coin/Gold.png" id="gold"]
+
+[sub_resource type="ShaderMaterial" id="silver"]
+shader = ExtResource("turn")
+shader_parameter/frames = ExtResource("silver")
+shader_parameter/gray_brightness = 0.5
+shader_parameter/frame_rate = 14.285714
+
+[sub_resource type="ShaderMaterial" id="gold"]
+shader = ExtResource("turn")
+shader_parameter/frames = ExtResource("gold")
+shader_parameter/gray_brightness = 0.5
+shader_parameter/frame_rate = 14.285714
+
+[node name="Coin" instance=ExtResource("base")]
+script = ExtResource("coin")
+silver = SubResource("silver")
+gold = SubResource("gold")
+
+[node name="Coin" parent="Sprite" instance=ExtResource("model")]

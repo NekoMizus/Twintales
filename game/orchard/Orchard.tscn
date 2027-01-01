@@ -1,5 +1,6 @@
 [gd_scene format=3]
 
+[ext_resource type="PackedScene" path="res://coin/Pickup.tscn" id="coin"]
 [ext_resource type="PackedScene" path="res://orchard/Orchard.glb" id="model"]
 [ext_resource type="Script" path="res://orchard/orchard.gd" id="orchard"]
 [ext_resource type="PackedScene" path="res://orchard/Bells.tscn" id="counter"]
@@ -188,4 +189,27 @@ metal = 1
 [node name="Wall04" parent="Bells/UnderBridge" instance=ExtResource("bell")]
 position = Vector3(43.4, 3.138823, 0.65)
 rotation = Vector3(-0.000173, -0.000103, 1.076258)
+metal = 1
+
+[node name="Coins" type="Node3D" parent="."]
+
+[node name="Silver01" parent="Coins" instance=ExtResource("coin")]
+position = Vector3(-3.0, 1.5, 54.6)
+
+[node name="Silver02" parent="Coins" instance=ExtResource("coin")]
+position = Vector3(-2.8, 1.5, 52.5)
+
+[node name="Silver03" parent="Coins" instance=ExtResource("coin")]
+position = Vector3(-2.35, 1.5, 50.4)
+
+[node name="Gold01" parent="Coins" instance=ExtResource("coin")]
+position = Vector3(3.0, 1.5, 54.6)
+metal = 1
+
+[node name="Gold02" parent="Coins" instance=ExtResource("coin")]
+position = Vector3(2.8, 1.5, 52.5)
+metal = 1
+
+[node name="Gold03" parent="Coins" instance=ExtResource("coin")]
+position = Vector3(2.35, 1.5, 50.4)
 metal = 1

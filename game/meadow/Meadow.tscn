@@ -1,5 +1,7 @@
 [gd_scene format=3]
 
+[ext_resource type="PackedScene" path="res://coin/Pickup.tscn" id="coin"]
+[ext_resource type="PackedScene" path="res://coin/Wallet.tscn" id="wallet"]
 [ext_resource type="PackedScene" path="res://Course.tscn" id="base"]
 [ext_resource type="PackedScene" path="res://meadow/Meadow.glb" id="landscape"]
 [ext_resource type="PackedScene" path="res://meadow/Apples.tscn" id="apples"]
@@ -30,6 +32,35 @@ position = Vector3(-11, 0, -29.5)
 rotation = Vector3(0, 0.353, 0)
 player = NodePath("../Pip")
 
+[node name="Coins" type="Node3D" parent="."]
+
+[node name="Silver01" parent="Coins" instance=ExtResource("coin")]
+position = Vector3(-1.45, 0, -1.65)
+
+[node name="Silver02" parent="Coins" instance=ExtResource("coin")]
+position = Vector3(-3.12, 0, -2.4)
+
+[node name="Silver03" parent="Coins" instance=ExtResource("coin")]
+position = Vector3(-4.92, 0, -2.62)
+
+[node name="Gold01" parent="Coins" instance=ExtResource("coin")]
+position = Vector3(1.45, 0, -1.65)
+metal = 1
+
+[node name="Gold02" parent="Coins" instance=ExtResource("coin")]
+position = Vector3(3.12, 0, -2.4)
+metal = 1
+
+[node name="Gold03" parent="Coins" instance=ExtResource("coin")]
+position = Vector3(4.92, 0, -2.62)
+metal = 1
+
+[node name="Wallet" parent="." node_paths=PackedStringArray("player") instance=ExtResource("wallet")]
+player = NodePath("../Pip")
+
+[connection signal="restarted" from="." to="Wallet" method="reset"]
+[connection signal="arrived" from="Den" to="Wallet" method="arrive_at"]
+[connection signal="arrived" from="Windmill" to="Wallet" method="arrive_at"]
 [connection signal="restarted" from="." to="Apples" method="reset"]
 [connection signal="restarted" from="." to="Den" method="reset"]
 [connection signal="arrived" from="Den" to="." method="arrive_at"]
