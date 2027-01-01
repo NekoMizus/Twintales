@@ -43,3 +43,53 @@ position = Vector3(-1, 1.5, 54)
 [node name="Gold01" parent="Bells" instance=ExtResource("bell")]
 position = Vector3(1, 1.5, 54)
 metal = 1
+
+[node name="BigTree" type="Node3D" parent="Bells"]
+
+[node name="Bough00" parent="Bells/BigTree" instance=ExtResource("bell")]
+position = Vector3(-4.234, 12.56, -35.330)
+metal = 0
+
+[node name="Bough01" parent="Bells/BigTree" instance=ExtResource("bell")]
+position = Vector3(-0.972, 13.14, -34.160)
+metal = 1
+
+[node name="Bough02" parent="Bells/BigTree" instance=ExtResource("bell")]
+position = Vector3(2.473, 13.72, -34.496)
+metal = 0
+
+[node name="Bough03" parent="Bells/BigTree" instance=ExtResource("bell")]
+position = Vector3(5.445, 14.30, -36.275)
+metal = 1
+
+[node name="Bough04" parent="Bells/BigTree" instance=ExtResource("bell")]
+position = Vector3(7.370, 14.88, -39.155)
+metal = 0
+
+[node name="Bough05" parent="Bells/BigTree" instance=ExtResource("bell")]
+position = Vector3(7.878, 15.46, -42.582)
+metal = 1
+
+[node name="Bough06" parent="Bells/BigTree" instance=ExtResource("bell")]
+position = Vector3(6.873, 16.04, -45.898)
+metal = 0
+
+[node name="Bough07" parent="Bells/BigTree" instance=ExtResource("bell")]
+position = Vector3(4.545, 16.62, -48.462)
+metal = 1
+
+[node name="Bough08" parent="Bells/BigTree" instance=ExtResource("bell")]
+position = Vector3(1.345, 17.20, -49.785)
+metal = 0
+
+[node name="Bough09" parent="Bells/BigTree" instance=ExtResource("bell")]
+position = Vector3(-2.114, 17.78, -49.614)
+metal = 1
+
+[node name="Bough10" parent="Bells/BigTree" instance=ExtResource("bell")]
+position = Vector3(-5.167, 18.36, -47.975)
+metal = 0
+
+[node name="Bough11" parent="Bells/BigTree" instance=ExtResource("bell")]
+position = Vector3(-7.227, 18.94, -45.192)
+metal = 1
