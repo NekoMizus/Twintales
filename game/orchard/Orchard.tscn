@@ -171,18 +171,13 @@ metal = 0
 [node name="UnderBridge" type="Node3D" parent="Bells"]
 
 [node name="Wall00" parent="Bells/UnderBridge" instance=ExtResource("bell")]
-position = Vector3(36.35, 0.590195, 1.2)
-rotation = Vector3(-0.002794, 0.000687, -0.482218)
+position = Vector3(36.35, 0.589701, 0.65)
+rotation = Vector3(0.000731, -0.00018, -0.482225)
 metal = 1
 
 [node name="Wall01" parent="Bells/UnderBridge" instance=ExtResource("bell")]
-position = Vector3(36.35, 0.589067, 0.0)
-rotation = Vector3(-0.000729, 0.000179, -0.48081)
-metal = 1
-
-[node name="Wall02" parent="Bells/UnderBridge" instance=ExtResource("bell")]
-position = Vector3(36.35, 0.588855, -1.2)
-rotation = Vector3(-0.002192, 0.000539, -0.482228)
+position = Vector3(36.35, 0.589118, -0.65)
+rotation = Vector3(0.000927, -0.000228, -0.482222)
 metal = 1
 
 [node name="Wall03" parent="Bells/UnderBridge" instance=ExtResource("bell")]
