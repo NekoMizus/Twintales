@@ -24,7 +24,7 @@ func send(device: int, down: bool) -> void:
 
 func send_up(device: int, down: bool) -> void:
 	var event := InputEventJoypadButton.new()
-	event.button_index = JOY_BUTTON_BACK if device == N64 else JOY_BUTTON_DPAD_UP
+	event.button_index = JOY_BUTTON_Y if device == N64 else JOY_BUTTON_DPAD_UP
 	event.pressed = down
 	event.device = device
 	Input.parse_input_event(event)
@@ -49,7 +49,7 @@ func check_fur(player, expected: bool) -> void:
 
 func hold(device: int, ticks: int, start: bool) -> void:
 	send(device, true)
-	check(Input.is_action_pressed("transform_coat") and not Input.is_action_pressed("pan_left"),
+	check(Input.is_action_pressed("transform_coat") and Input.get_axis("pan_left", "pan_right") == 0.0,
 			"coat without camera input")
 	var duration := roundi(pip.transform_hold_duration * 60)
 	for t in range(1, ticks + 1):

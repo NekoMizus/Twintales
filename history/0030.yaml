@@ -1,0 +1,53 @@
+id: "0030"
+started_at: "2027-01-01T07:31:32.260Z"
+prompt: "Make D-pad left and right (or C for nintendo) move the camera in the directions, use DK64 as reference for this."
+client: "Codex 0.180.0"
+provider: "openai"
+agents:
+  primary:
+    model: "gpt-6.3-astra"
+    reasoning_effort: "medium"
+  reviewer:
+    role: "Independent privacy review"
+    model: null
+    reasoning_effort: null
+    status: "skipped"
+    finding: null
+references:
+  skills_used:
+    - "record-history"
+  hooks_observed: []
+  instruction_files_consulted:
+    - "AGENTS.md"
+  mcp: []
+usage:
+  source: "Codex token_count events, cumulative totals minus prior turns"
+  scope: "Current turn through as_of, including repeated context. Cached input and reasoning output are subsets of input and output respectively. Later calls and the final response are excluded."
+  primary:
+    as_of: "2027-01-01T07:33:00.790Z"
+    input_tokens: 402738
+    cached_input_tokens: 378772
+    cache_write_input_tokens: 0
+    output_tokens: 2709
+    reasoning_output_tokens: 160
+    total_tokens: 405447
+  reviewer:
+    as_of: null
+    input_tokens: null
+    cached_input_tokens: null
+    cache_write_input_tokens: null
+    output_tokens: null
+    reasoning_output_tokens: null
+    total_tokens: null
+  combined:
+    input_tokens: 402738
+    cached_input_tokens: 378772
+    cache_write_input_tokens: 0
+    output_tokens: 2709
+    reasoning_output_tokens: 160
+    total_tokens: 405447
+changes:
+  created:
+    - "history/0030.yaml"
+  committed: false
+  pushed: false

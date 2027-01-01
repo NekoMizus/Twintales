@@ -3,13 +3,17 @@ extends Node
 # Godot names the face positions after Xbox buttons. Follow the printed A/B
 # labels on Nintendo pads and keep Cross/Square on PlayStation.
 const STANDARD := {&"jump": JOY_BUTTON_A, &"attack": JOY_BUTTON_X,
-		&"transform_coat": JOY_BUTTON_DPAD_UP, &"celebrate": JOY_BUTTON_DPAD_DOWN}
+		&"transform_coat": JOY_BUTTON_DPAD_UP, &"celebrate": JOY_BUTTON_DPAD_DOWN,
+		&"pan_left": JOY_BUTTON_DPAD_LEFT, &"pan_right": JOY_BUTTON_DPAD_RIGHT}
 const SWITCH := {&"jump": JOY_BUTTON_B, &"attack": JOY_BUTTON_A,
-		&"transform_coat": JOY_BUTTON_DPAD_UP, &"celebrate": JOY_BUTTON_DPAD_DOWN}
-# Native SDL maps C-Up to Back and C-Down to the right trigger axis.
-const N64 := {&"jump": JOY_BUTTON_A, &"attack": JOY_BUTTON_B, &"transform_coat": JOY_BUTTON_BACK}
+		&"transform_coat": JOY_BUTTON_DPAD_UP, &"celebrate": JOY_BUTTON_DPAD_DOWN,
+		&"pan_left": JOY_BUTTON_DPAD_LEFT, &"pan_right": JOY_BUTTON_DPAD_RIGHT}
+# Native SDL reports C-Up as Y, C-Right as Back and C-Down as the right trigger.
+const N64 := {&"jump": JOY_BUTTON_A, &"attack": JOY_BUTTON_B, &"transform_coat": JOY_BUTTON_Y,
+		&"pan_left": JOY_BUTTON_X, &"pan_right": JOY_BUTTON_BACK}
 const WII := {&"jump": JOY_BUTTON_A, &"attack": JOY_BUTTON_B,
-		&"transform_coat": JOY_BUTTON_DPAD_UP, &"celebrate": JOY_BUTTON_DPAD_DOWN}
+		&"transform_coat": JOY_BUTTON_DPAD_UP, &"celebrate": JOY_BUTTON_DPAD_DOWN,
+		&"pan_left": JOY_BUTTON_DPAD_LEFT, &"pan_right": JOY_BUTTON_DPAD_RIGHT}
 
 func _ready() -> void:
 	Input.joy_connection_changed.connect(_refresh.unbind(2))
@@ -42,7 +46,9 @@ static func bind_buttons(pads: Dictionary) -> void:
 		pads = {-1: STANDARD}
 	for action in STANDARD:
 		for event in InputMap.action_get_events(action):
-			if event is InputEventJoypadButton or event is InputEventJoypadMotion:
+			# Keep the shared right-stick camera axes when pads reconnect.
+			if event is InputEventJoypadButton or (event is InputEventJoypadMotion
+					and action in [&"transform_coat", &"celebrate"]):
 				InputMap.action_erase_event(action, event)
 		for device in pads:
 			if not pads[device].has(action):

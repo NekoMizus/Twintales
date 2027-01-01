@@ -302,6 +302,16 @@ func press_button(button: JoyButton, hold := 1) -> void:
 	event(ev)
 
 func camera_buttons() -> void:
+	for layout in [PADS.STANDARD, PADS.SWITCH, PADS.N64]:
+		PADS.bind_buttons({test_pad: layout})
+		await reset()
+		await press_button(JOY_BUTTON_X if layout == PADS.N64 else JOY_BUTTON_DPAD_LEFT, 10)
+		check(is_equal_approx(level.yaw, 0.45) and m.clip == "idle", "left camera orbit")
+		await step(3)
+		check(is_equal_approx(level.yaw, 0.45), "orbit stops on release")
+		await press_button(JOY_BUTTON_BACK if layout == PADS.N64 else JOY_BUTTON_DPAD_RIGHT, 10)
+		check(is_zero_approx(level.yaw) and m.clip == "idle", "right camera orbit")
+	PADS.bind_buttons({test_pad: PADS.STANDARD})
 	var duration: float = level.recenter_duration
 	for button in [JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_RIGHT_SHOULDER]:
 		await reset()
