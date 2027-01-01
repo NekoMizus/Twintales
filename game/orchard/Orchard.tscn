@@ -223,3 +223,7 @@ metal = 1
 [node name="Gold03" parent="Coins" instance=ExtResource("coin")]
 position = Vector3(2.35, 1.5, 50.4)
 metal = 1
+
+[node name="Gold04" parent="Coins" instance=ExtResource("coin")]
+position = Vector3(-1.15, 18.8, -39.94)
+metal = 1

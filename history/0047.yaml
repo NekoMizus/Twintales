@@ -1,0 +1,56 @@
+id: "0047"
+started_at: "2027-01-01T19:45:42.516Z"
+prompt: "[Image #1] Put a gold coin here"
+client: "Codex 0.180.0"
+provider: "openai"
+agents:
+  primary:
+    model: "gpt-6.3-astra"
+    reasoning_effort: "high"
+  reviewer:
+    role: "Independent privacy review"
+    model: null
+    reasoning_effort: null
+    status: "skipped"
+    finding: null
+references:
+  skills_used:
+    - "record-history"
+  hooks_observed: []
+  instruction_files_consulted:
+    - "AGENTS.md"
+    - "agents/09-collision.md"
+    - "agents/11-review.md"
+    - "agents/MODELS.md"
+  mcp: []
+usage:
+  source: "Codex token_count events, cumulative totals minus prior turns"
+  scope: "Current turn through as_of, including repeated context. Cached input and reasoning output are subsets of input and output respectively. Later calls and the final response are excluded."
+  primary:
+    as_of: "2027-01-01T19:47:00.289Z"
+    input_tokens: 1502571
+    cached_input_tokens: 1492977
+    cache_write_input_tokens: 0
+    output_tokens: 2245
+    reasoning_output_tokens: 418
+    total_tokens: 1504816
+  reviewer:
+    as_of: null
+    input_tokens: null
+    cached_input_tokens: null
+    cache_write_input_tokens: null
+    output_tokens: null
+    reasoning_output_tokens: null
+    total_tokens: null
+  combined:
+    input_tokens: 1502571
+    cached_input_tokens: 1492977
+    cache_write_input_tokens: 0
+    output_tokens: 2245
+    reasoning_output_tokens: 418
+    total_tokens: 1504816
+changes:
+  created:
+    - "history/0047.yaml"
+  committed: false
+  pushed: false
