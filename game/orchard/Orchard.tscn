@@ -1,5 +1,6 @@
 [gd_scene format=3]
 
+[ext_resource type="PackedScene" path="res://talisman/Pickup.tscn" id="star"]
 [ext_resource type="PackedScene" path="res://coin/Pickup.tscn" id="coin"]
 [ext_resource type="PackedScene" path="res://orchard/Orchard.glb" id="model"]
 [ext_resource type="Script" path="res://orchard/orchard.gd" id="orchard"]
@@ -190,6 +191,11 @@ metal = 1
 position = Vector3(43.4, 3.138823, 0.65)
 rotation = Vector3(-0.000173, -0.000103, 1.076258)
 metal = 1
+
+[node name="Talismans" type="Node3D" parent="."]
+
+[node name="Haystack" parent="Talismans" instance=ExtResource("star")]
+position = Vector3(-51, 10.25, -5)
 
 [node name="Coins" type="Node3D" parent="."]
 

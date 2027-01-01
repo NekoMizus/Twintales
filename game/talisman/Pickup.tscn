@@ -1,0 +1,21 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://Pickup.tscn" id="base"]
+[ext_resource type="PackedScene" path="res://talisman/Talisman.glb" id="model"]
+[ext_resource type="Shader" path="res://apple/turn.gdshader" id="turn"]
+[ext_resource type="Texture2D" path="res://talisman/Turn.png" id="frames"]
+
+[sub_resource type="ShaderMaterial" id="star"]
+shader = ExtResource("turn")
+shader_parameter/frames = ExtResource("frames")
+shader_parameter/frame_rate = 11.111111
+
+[node name="Talisman" instance=ExtResource("base") groups=["talismans"]]
+
+[node name="Talisman" parent="Sprite" instance=ExtResource("model")]
+
+[node name="Card" parent="Sprite/Talisman" index="0"]
+material_override = SubResource("star")
+cast_shadow = 0
+
+[editable path="Sprite/Talisman"]

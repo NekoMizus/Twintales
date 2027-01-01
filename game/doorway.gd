@@ -3,7 +3,9 @@ extends Node3D
 signal passage_view(direction: float, freedom: float)
 signal arrived(marker: Marker3D)
 
-enum State { CLOSED, OPENING, OPEN, CLOSING }
+enum State { CLOSED, UNSEALING, OPENING, OPEN, CLOSING }
+
+const Seal = preload("res://talisman/seal.gd")
 
 @export var player: CharacterBody3D
 @export_range(0.0, 5.0, 0.05, "suffix:s") var close_delay := 0.65
@@ -15,6 +17,7 @@ var open_clip: StringName
 var close_clip: StringName
 @onready var door: AnimationPlayer = $Door
 @onready var gate: CollisionShape3D = $Shell/Gate
+@onready var seal := get_node_or_null("Seal") as Seal
 @onready var swing: ShapeCast3D = $Swing
 @onready var threshold: Marker3D = $Threshold
 @onready var fade: ColorRect = $Curtain/Fade
@@ -59,10 +62,17 @@ func _update_door(p: Vector3, dt: float) -> void:
 	var nearby := absf(p.x) < 1.05 and p.z > -2.9 and p.z < 3.25 and p.y < 2.0
 	match state:
 		State.CLOSED:
+			if seal and not seal.released and not seal.check_requirement(p):
+				return
 			if nearby and _approaching(p):
-				state = State.OPENING
-				_knock()
-				door.play(open_clip)
+				if seal and not seal.released:
+					state = State.UNSEALING
+					seal.release()
+				else:
+					_open()
+		State.UNSEALING:
+			if seal.released:
+				_open()
 		State.OPENING:
 			# The projecting knob must clear the lane as well as the leaf.
 			if leaf.rotation_degrees.y >= 95.0:
@@ -90,6 +100,11 @@ func _update_door(p: Vector3, dt: float) -> void:
 			elif not door.is_playing():
 				state = State.CLOSED
 
+func _open() -> void:
+	state = State.OPENING
+	_knock()
+	door.play(open_clip)
+
 func _travel() -> void:
 	player.read_input = false
 	_transition = create_tween().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)
@@ -114,6 +129,8 @@ func _resume() -> void:
 	player.read_input = true
 
 func reset() -> void:
+	if seal:
+		seal.reset()
 	if _transition:
 		_transition.kill()
 		fade.color.a = 0.

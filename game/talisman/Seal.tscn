@@ -1,0 +1,70 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://talisman/seal.gd" id="script"]
+[ext_resource type="Texture2D" path="res://talisman/Seal.png" id="wax"]
+[ext_resource type="Texture2D" path="res://talisman/Turn.png" id="frames"]
+
+[sub_resource type="AtlasTexture" id="front"]
+atlas = ExtResource("frames")
+region = Rect2(0, 0, 64, 64)
+
+[sub_resource type="StyleBoxFlat" id="frame"]
+bg_color = Color(0.12, 0.045, 0.2, 0.95)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(1, 0.74, 0.21, 1)
+corner_radius_top_left = 8
+corner_radius_top_right = 8
+corner_radius_bottom_right = 8
+corner_radius_bottom_left = 8
+
+[node name="Seal" type="Node3D"]
+script = ExtResource("script")
+
+[node name="Wax" type="Sprite3D" parent="."]
+pixel_size = 0.014
+texture = ExtResource("wax")
+double_sided = false
+
+[node name="Charm" type="Sprite3D" parent="."]
+visible = false
+position = Vector3(0, 0.6, 0)
+pixel_size = 0.014
+texture = SubResource("front")
+double_sided = false
+
+[node name="HUD" type="CanvasLayer" parent="."]
+visible = false
+
+[node name="Panel" type="Panel" parent="HUD"]
+offset_left = 45.0
+offset_top = 181.0
+offset_right = 275.0
+offset_bottom = 233.0
+theme_override_styles/panel = SubResource("frame")
+
+[node name="Icon" type="TextureRect" parent="HUD/Panel"]
+offset_left = 4.0
+offset_top = 5.0
+offset_right = 46.0
+offset_bottom = 47.0
+texture = SubResource("front")
+expand_mode = 1
+
+[node name="Title" type="Label" parent="HUD/Panel"]
+offset_left = 44.0
+offset_top = 4.0
+offset_right = 222.0
+theme_override_colors/font_color = Color(1, 0.84, 0.36, 1)
+theme_override_font_sizes/font_size = 14
+text = "Zodiac Committee Seal"
+horizontal_alignment = 1
+
+[node name="Progress" type="Label" parent="HUD/Panel"]
+offset_left = 44.0
+offset_top = 23.0
+offset_right = 222.0
+theme_override_font_sizes/font_size = 16
+horizontal_alignment = 1

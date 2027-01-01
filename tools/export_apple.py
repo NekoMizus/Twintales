@@ -4,6 +4,7 @@ blender -b art/Apple.blend --python-exit-code 1 -P tools/export_apple.py
 blender -b art/Heart.blend --python-exit-code 1 -P tools/export_apple.py
 blender -b art/Coin.blend --python-exit-code 1 -P tools/export_apple.py
 blender -b art/Bell.blend --python-exit-code 1 -P tools/export_apple.py
+blender -b art/Talisman.blend --python-exit-code 1 -P tools/export_apple.py
 """
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -11,8 +12,8 @@ from tempfile import TemporaryDirectory
 import bpy
 
 asset = Path(bpy.data.filepath).stem
-if asset not in {"Apple", "Heart", "Bell", "Coin"}:
-    raise ValueError("Open Apple.blend, Heart.blend, Bell.blend or Coin.blend to export the billboard")
+if asset not in {"Apple", "Heart", "Bell", "Coin", "Talisman"}:
+    raise ValueError(f"No billboard export configured for {asset}")
 output = Path(__file__).resolve().parents[1] / "game" / asset.lower()
 source = bpy.data.scenes["Turntable"]
 billboard = bpy.data.scenes["Billboard"]
@@ -64,6 +65,11 @@ if asset in {"Bell", "Coin"}:
         bake_turn(f"{metal}.png")
 else:
     bake_turn("Turn.png")
+if asset == "Talisman":
+    seal = bpy.data.scenes["Zodiac Seal"]
+    bpy.context.window.scene = seal
+    seal.render.filepath = str(output / "Seal.png")
+    bpy.ops.render.render(scene=seal.name, write_still=True)
 # The camera constraint and animated UV material are preview-only.
 # Godot applies the equivalent camera transform and frame selection in a shader.
 bpy.context.window.scene = billboard
