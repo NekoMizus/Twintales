@@ -74,10 +74,26 @@ func run() -> void:
 	await step(15)
 	check(player.hero == player.Hero.PIP and water.monitoring and papers.water == 0,
 			"No early recruitment or Water award")
-	player.reset_at(fire.position)
-	await step(25)
+	player.reset_at(fire.position + Vector3.UP * 1.6)
+	await step(30)
+	check(papers.fire == 1 and not player.is_on_floor() and player.motion.clip == &"fall",
+			"Credit an airborne pickup without interrupting the fall")
+	await step(30)
 	check(counter.visible and count.text == "1" and icon.texture.atlas == papers.FIRE
 			and not fire.visible and papers.fire == 1 and papers.water == 0, "Pip collects Fire")
+	check(player.motion.clip == &"talisman_dance" and player.is_on_floor(), "Dance after landing")
+	var spot: Vector3 = player.global_position
+	var hp: int = player.health
+	player.take_damage()
+	Input.action_press("forward")
+	await step(80)
+	check(player.motion.clip == &"talisman_dance" and player.global_position.is_equal_approx(spot)
+			and player.health == hp and absf(angle_difference(player.model.rotation.y, level.yaw)) < .001,
+			"Face the camera and hold the collection spot safely through the kicks")
+	await step(60)
+	Input.action_release("forward")
+	check(player.motion.clip in [&"walk", &"run"] and player.global_position.distance_to(spot) > .05
+			and papers.fire == 1, "Resume the held direction after one dance")
 	player.reset_at(Vector3.DOWN * 3)
 	await step(210)
 	check(papers.fire == 1 and not counter.visible, "Keep Fire across falls and dismiss the counter")
@@ -94,6 +110,7 @@ func run() -> void:
 			and fire.monitoring and papers.fire == 0, "Reset cancels a release")
 	player.reset_at(fire.position)
 	await step(10)
+	check(player.motion.clip == &"talisman_dance", "Restart permits a fresh dance")
 	await approach(150)
 	check(mill.room != null and seal.released and player.feliday_joined and papers.fire == 1,
 			"Enter World 3 on Fire alone, recruit Feliday and retain the total")
@@ -107,9 +124,11 @@ func run() -> void:
 	check(gray(hay) and hay.monitoring and not counter.visible, "Feliday cannot take Fire")
 	player.hero = player.Hero.PIP
 	await step(25)
-	check(not hay.visible and papers.fire == 2 and count.text == "2", "Switch inside Fire")
+	check(not hay.visible and papers.fire == 2 and count.text == "2"
+			and player.motion.clip == &"talisman_dance", "Switch inside Fire")
 	mill._swap()
 	await step(100)
+	check(player.motion.clip != &"talisman_dance", "Travel clears the dance")
 	check(seal.released and not seal.visible and player.feliday_joined, "Returning keeps the party and unlock")
 
 	mill.world_number = 4
@@ -122,7 +141,8 @@ func run() -> void:
 	player.hero = player.Hero.FELIDAY
 	await step(25)
 	check(not water.visible and counter.visible and count.text == "1" and icon.texture.atlas == papers.WATER
-			and papers.fire == 2 and papers.water == 1, "Switch inside Water for an independent total")
+			and papers.fire == 2 and papers.water == 1 and player.motion.clip != &"talisman_dance",
+			"Feliday's Water pickup has its own total and skips Pip's dance")
 	seal.fire_required = 3
 	check(not seal.check_requirement(Vector3.BACK), "Water cannot make up for missing Fire")
 	seal.fire_required = 2

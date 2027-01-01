@@ -153,6 +153,8 @@ var _bank := Vector3.ZERO
 var _bank_velocity := Vector3.ZERO
 var _buffer := 0.0
 var _idle := 0.0
+var _dance_pending := false
+var _dance_turn := 0.0
 var _recoil := 0.0
 var _invulnerable_left := 0.0
 var _spotted := false
@@ -216,27 +218,17 @@ func reset_party() -> void:
 	feliday_joined = false
 	hero = Hero.PIP
 
-func reset_at(point: Vector3, yaw := 0.0, arrival := false) -> void:
+func _stop_actions() -> void:
+	_dance_pending = false
 	first_person = false
-	_bank = Vector3.ZERO
-	floor_snap_length = _default_snap
-	global_position = point
 	velocity = Vector3.ZERO
 	speed = 0.0
 	shoulder_view = &""
 	_release_stick = Vector2.ZERO
-	_heading = yaw + PI
-	model.rotation.y = _heading
 	_braking = false
 	_idle = 0.0
 	_buffer = 0.0
 	_recoil = 0.0
-	if arrival:
-		# Use the same neutral/change-of-direction guard as a shoulder release.
-		_release_stick = Input.get_vector("left", "right", "forward", "back").normalized()
-		_release_brake = true
-	else:
-		_invulnerable_left = 0.0
 	_airborne = false
 	_jump_spent = false
 	_kick_spent = false
@@ -250,11 +242,25 @@ func reset_at(point: Vector3, yaw := 0.0, arrival := false) -> void:
 	_coat_elapsed = 0.0
 	_cast_time = 0.0
 	_cast_target = null
+	reaction.reset()
+	motion.face.set_spotted(_spotted)
+
+func reset_at(point: Vector3, yaw := 0.0, arrival := false) -> void:
+	_stop_actions()
+	_bank = Vector3.ZERO
+	floor_snap_length = _default_snap
+	global_position = point
+	_heading = yaw + PI
+	model.rotation.y = _heading
+	if arrival:
+		# Use the same neutral/change-of-direction guard as a shoulder release.
+		_release_stick = Input.get_vector("left", "right", "forward", "back").normalized()
+		_release_brake = true
+	else:
+		_invulnerable_left = 0.0
 	for child in get_children():
 		if child is Kitsunebi:
 			child.queue_free()
-	reaction.reset()
-	motion.face.set_spotted(_spotted)
 	# Restarting particles emits immediately, so defer it until the next action.
 	for puff in _skid_dust + [_jump_dust, _land_dust]:
 		puff.emitting = false
@@ -265,6 +271,8 @@ func reset_at(point: Vector3, yaw := 0.0, arrival := false) -> void:
 
 func _physics_process(dt: float) -> void:
 	_invulnerable_left = maxf(0.0, _invulnerable_left - dt)
+	if (_dance_pending or motion.clip == &"talisman_dance") and _dance(dt):
+		return
 	# Bare Up looks around. Crouch + Up remains the coat command.
 	if not read_input:
 		first_person = false
@@ -305,6 +313,36 @@ func _physics_process(dt: float) -> void:
 			puff.restart()
 		else:
 			puff.emitting = sliding
+
+func celebrate_talisman() -> void:
+	# Award the paper immediately, but let Pip finish her jump or slide.
+	_dance_pending = hero == Hero.PIP
+
+func _dance(dt: float) -> bool:
+	if hero != Hero.PIP:
+		_dance_pending = false
+		model.rotation.y = _heading
+		return false
+	if _dance_pending:
+		if not read_input or not is_on_floor() or not _bank.is_zero_approx() or _recoil > 0.0:
+			return false
+		if _planting() or (motion.clip == &"roll" and motion.seconds < ROLL_PLANT):
+			return false
+		_stop_actions()
+		_dance_turn = angle_difference(_heading, camera_yaw)
+		for puff in _skid_dust:
+			puff.emitting = false
+	elif motion.finished():
+		return false
+
+	motion.tick(&"talisman_dance", dt, 1.0, 0.0, 0.10)
+	motion.clear_floor()
+	# Rotate only the model during the two airborne arcs, leaving the
+	# original travel heading and the camera controls intact.
+	var tick: float = motion.seconds * 30.0
+	var turn := smoothstep(5.0, 15.0, tick) - smoothstep(60.0, 71.0, tick)
+	model.rotation.y = _heading + _dance_turn * turn
+	return true
 
 func _update_coat(dt: float) -> void:
 	if _spotted:
@@ -434,7 +472,7 @@ func is_defeated() -> bool:
 func take_damage(amount := 1, push_direction := Vector3.ZERO) -> void:
 	if amount <= 0 or health == 0 or _invulnerable_left > 0.0:
 		return
-	if not is_on_floor() or _planting() or motion.clip == &"roll":
+	if not is_on_floor() or _planting() or motion.clip in [&"roll", &"talisman_dance"]:
 		return
 	_trails.clear()
 	first_person = false

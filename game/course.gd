@@ -256,8 +256,17 @@ func _follow(dt: float) -> void:
 		nearby = (1.0 - smoothstep(1.0, 2.6, offset.length())) * (1.0 - smoothstep(0., 1., offset.z))
 		nearby *= 1.0 - 0.55 * smoothstep(0.22, 0.85, absf(offset.x))
 	_combat = move_toward(_combat, nearby, dt * 1.9)
-	base = lerpf(base, maxf(base, 48.0), _combat)
-	var center := Vector3(pip.position.x, height + 0.90 - 0.28 * _combat, pip.position.z)
+	var combat := _combat
+	if not distant and pip.motion.clip == &"talisman_dance":
+		# Ease in and out over the two hops. A nearby rat would otherwise
+		# pitch the camera over Pip's head just as she turns to face it.
+		var time: float = pip.motion.seconds
+		var remaining: float = pip.motion.duration(&"talisman_dance") - time
+		var focus := smoothstep(0.0, 0.5, minf(time, remaining))
+		distance -= 1.15 * focus
+		combat *= 1.0 - focus
+	base = lerpf(base, maxf(base, 48.0), combat)
+	var center := Vector3(pip.position.x, height + 0.90 - 0.28 * combat, pip.position.z)
 	_place_camera(center, distance, base, dt)
 
 func _look_ahead() -> float:

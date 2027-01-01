@@ -51,6 +51,7 @@ func _collect(path: NodePath, element: Talisman.Element) -> void:
 	if element == Talisman.Element.FIRE:
 		fire += 1
 		_counter.set_count(fire)
+		player.celebrate_talisman()
 	else:
 		water += 1
 		_counter.set_count(water)

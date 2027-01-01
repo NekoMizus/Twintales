@@ -74,6 +74,12 @@ def fan(name, t, period, poses, side, sign):
     if name == "kitsunebi":
         # Keep the idle fan under the short upper-body command.
         name, t, period = "idle", 0, pip.PERIOD["idle"]
+    dance = 0
+    if name == "talisman_dance":
+        # Six beats. The outer brushes carry the hip accents, with the
+        # same fan as the first idle pose at both ends.
+        dance = smooth(min(t, period-t)/4)
+        name, period = "idle", period/3
     left, right = poses["L"], poses["R"]
     if name == "flight":
         # Rotate a whole blade around the moving hub in the original tilted plane.
@@ -106,6 +112,10 @@ def fan(name, t, period, poses, side, sign):
             return poses[side]
         spread = {"run": 52, "walk": 23, "crawl": 22}.get(name, 17 if count == 4 else 8)
         widen = {"run": 0, "walk": 9, "crawl": 4}.get(name, 3)
+        if dance and count == 4:
+            # Tuck the outer pair behind the extended shoes on the kicks and hops.
+            clearance = min(abs(t-beat) for beat in (11, 22, 32, 65))
+            widen += dance * (22*smooth((clearance-1.5)/2.5) + (4 if side == "R" else 0))
         lift = 0
         if side == "R":
             if name == "run":
@@ -114,7 +124,7 @@ def fan(name, t, period, poses, side, sign):
                 lift = 23*sin(pi*t/period)
             elif name == "skid":
                 lift = 6*smooth(1-t/3)
-        twists = (0,0,1,.4,0)
+        twists = (dance, dance, 1, .4, 0)
         if name == "run" and side == "L":
             widen = -10*smooth(1-abs(t-13)/3)
             twists = (0,.3,1,1,1)
@@ -128,7 +138,8 @@ def fan(name, t, period, poses, side, sign):
     rear = (left[3].translation + right[3].translation - left[0].translation - right[0].translation)
     yaw = atan2(rear.x, rear.y)*180/pi
     phase = 2*pi*t/period
-    lift = 0
+    # Dip the inner fan clear of the ponytail during the hops.
+    lift = dance * (-10 + 5*smooth((t-10)/6))
     tuck = 0
     if name == "air_kick":
         # Keep the inner brushes in the plane of the flipping hips, behind the tucked shoe.
@@ -198,7 +209,7 @@ def fan(name, t, period, poses, side, sign):
         if attack:
             low = name.startswith("tail_sweep")
             bend += strike*(((-23,-23,-8,0,12) if low else (3,5,12,18,28))[i]-bend)
-        angle = yaw + sign*(20-strike*3) + 3*sin(delay+.8)
+        angle = yaw + sign*(20-strike*3+4*dance) + 3*sin(delay+.8)
         if name in pip.COAT:
             angle += (sign*9 if sign else -6)*pulse
         if curl:

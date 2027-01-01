@@ -40,7 +40,8 @@ def apply(name=None, frame=1):
     material = bpy.data.objects["Head"].data.materials[0]
     sockets = material.node_tree.nodes["Act"].inputs
     for key, value in zip(NAMES, state(name, frame), strict=True):
-        sockets[key].default_value = value
+        socket = sockets[key]
+        socket.default_value = int(value) if socket.type == 'INT' else value
     material.node_tree.update_tag()
     material.update_tag()
 

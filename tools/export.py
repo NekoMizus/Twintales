@@ -19,11 +19,11 @@ MOVING_WHIPS = ("tail_whip_walk", "tail_whip_run")
 COAT = ("coat_struggle", "coat_release")
 LOOPS = dict(idle=60, walk=24, run=16, fall=24, crouch=48, crawl=20, flight=24,
              **dict.fromkeys(TURNS, 12))
-PERIOD = dict(LOOPS, kitsunebi=12, coat_struggle=42, coat_release=42,
+PERIOD = dict(LOOPS, talisman_dance=75, kitsunebi=12, coat_struggle=42, coat_release=42,
               idle_fidget=54, skid=26, jump=12, land=18, hurt=23, celebrate=48,
               ground_pound=16, ground_pound_land=18, tail_whip=20, dive=18, roll=22, air_kick=16,
               crouch_down=9, somersault=42, somersault_land=20, **dict.fromkeys(SWEEPS + MOVING_WHIPS, 20))
-FULL_CLEARANCE = {"kitsunebi", "dive", "roll", "crouch_down", "crouch", "somersault", "somersault_land", "air_kick",
+FULL_CLEARANCE = {"talisman_dance", "kitsunebi", "dive", "roll", "crouch_down", "crouch", "somersault", "somersault_land", "air_kick",
                   "flight", "crawl", *SWEEPS, *MOVING_WHIPS, *TURNS, *COAT}
 BRUSH_CLEARANCE = FULL_CLEARANCE | {"tail_whip"}
 Y_UP = Matrix.Rotation(-1.5707963267948966, 4, 'X')
@@ -62,7 +62,15 @@ def check_clearance(name, ticks):
         body, triangles, points = geometry("Varsity • shorts • legs")
         bottom = min(v.z for v in points)
         check(bottom >= -0.0001, f"Body below floor at {label}")
-        if name == "tail_sweep":
+        if name == "talisman_dance":
+            # Only turn toward the camera and back while both shoes are clear.
+            t = i / 8
+            if 5 < t < 15 or 60 < t < 71:
+                check(bottom > 0, f"Grounded during turn at {label}")
+            else:
+                start = 148 if 17 < t < 26 or 45 < t < 57 else 105
+                check(all(abs(v.z) < 0.002 for v in points[start:start+7]), f"Lost support at {label}")
+        elif name == "tail_sweep":
             check(all(abs(v.z) < 0.002 for v in points[148:155]), f"Pivot lifted at {label}")
         elif name == "tail_sweep_walk":
             check(bottom < 0.002, f"Lost walking support at {label}")
@@ -107,7 +115,7 @@ def check_clearance(name, ticks):
                 if obj.type == "MESH" and not obj.name.startswith(("Varsity", "Brush.", "Sleeve")):
                     mesh, _, vertices = geometry(obj.name)
                     check(min(v.z for v in vertices) >= -0.0001, f"{obj.name} below floor at {label}")
-                    if name in ("flight", "crawl", "air_kick", *SWEEPS, *MOVING_WHIPS, *COAT):
+                    if name in ("flight", "crawl", "air_kick", "talisman_dance", *SWEEPS, *MOVING_WHIPS, *COAT):
                         check(not any(tail.overlap(mesh) for tail in brushes),
                               f"Brush in {obj.name} at {label}")
                     if obj.name == "Head":
@@ -162,7 +170,9 @@ def probes():
             check_clearance(name, ticks)
         poses = {}
         samples = {0, ticks//2, ticks}
-        if name in COAT:
+        if name == "talisman_dance":
+            samples.update((5, 10, 15, 21, 31, 41, 52, 60, 65, 71))
+        elif name in COAT:
             samples.update((3, 5, 6, 15, 18, 23, 28, 30, 34))
         elif name == "kitsunebi":
             samples.update((2, 4, 4.5, 8, 10))  # Draw, elbow, release, hold and recover

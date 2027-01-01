@@ -166,6 +166,11 @@ func run_to(target: Vector2) -> bool:
 		Input.action_press("forward")
 		t += 1
 		await process_frame
+		# The spawn-to-mill route crosses the Fire talisman. Hold forward
+		# through the one-shot without counting it against travel time.
+		if pip.motion.clip == &"talisman_dance":
+			await step(roundi(pip.motion.duration(&"talisman_dance") * Engine.physics_ticks_per_second) + 1)
+			check(pip.motion.clip != &"talisman_dance", "Resume the route after one dance")
 	return false
 
 func check_climbs() -> void:
