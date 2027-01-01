@@ -12,10 +12,10 @@ scene.frame_set(1)
 if name == "Windmill":
     if not {"Mill door", "Sails", "Plaque"} <= set(scene.objects.keys()):
         raise ValueError("Missing windmill interaction meshes")
-    atlas = bpy.data.images["Harvest.png"]
-    (out / atlas.name).write_bytes(atlas.packed_file.data)
 elif "Downs-col" not in scene.objects:
     raise ValueError("The terrain needs static collision")
+atlas = bpy.data.images["Harvest.png" if name == "Windmill" else "Crops.png"]
+(out / atlas.name).write_bytes(atlas.packed_file.data)
 
 # The game binds materials by name. Leave packed textures in the source.
 for obj in scene.objects:

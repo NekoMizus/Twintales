@@ -47,6 +47,11 @@ _subresources={
 "use_external/fallback_path": "res://meadow/grass.tres",
 "use_external/path": "res://meadow/grass.tres"
 },
+"Crops": {
+"use_external/enabled": true,
+"use_external/fallback_path": "res://orchard/crops.tres",
+"use_external/path": "res://orchard/crops.tres"
+},
 "Grain": {
 "use_external/enabled": true,
 "use_external/fallback_path": "res://orchard/wheat.tres",
