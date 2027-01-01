@@ -22,6 +22,9 @@ var _recenter_progress := 1.0
 var distant := false
 var _anchor := 0.0
 var _lift := 0.0
+var _terrain_pitch := 0.0
+var _boom := 0.0
+var _sweep := PhysicsShapeQueryParameters3D.new()
 var _combat := 0.0
 var _flip_zoom := 0.0
 var _flight_zoom := 0.0
@@ -41,6 +44,7 @@ func _ready() -> void:
 	else:
 		_build_track()
 	_probe.radius = 0.115
+	_sweep.shape = _probe
 	camera.fov = rad_to_deg(2.0 * atan(13.5 / 35.0))
 	_follow(0.0)
 
@@ -84,6 +88,8 @@ func arrive_at(marker: Marker3D) -> void:
 	pip.camera_yaw = yaw
 	_anchor = pip.position.y
 	_lift = 0.0
+	_terrain_pitch = 0.0
+	_boom = 0.0
 	_flip_zoom = 0.0
 	_flight_zoom = 0.0
 	_held_view = &""
@@ -109,6 +115,8 @@ func _respawn() -> void:
 	pitch = starting_pitch
 	distant = false
 	_lift = 0.0
+	_terrain_pitch = 0.0
+	_boom = 0.0
 	_flip_zoom = 0.0
 	_flight_zoom = 0.0
 	_anchor = 0.0
@@ -167,9 +175,16 @@ func _follow(dt: float) -> void:
 	var distance := 8.0 if distant else 4.4
 	var base := pitch + (9.0 if distant else 0.0)
 	base = minf(base, lerpf(13., 61., _passage_freedom))
+	# Keep the takeoff reference on the way up, but never leave the camera
+	# suspended above a drop. Short losses of floor contact occur at hill crests.
 	if pip.is_on_floor():
-		_anchor = move_toward(_anchor, pip.position.y, dt * 5.0)
+		_anchor = pip.position.y
+	_anchor = minf(_anchor, pip.position.y + .22)
 	var height := lerpf(_anchor, pip.position.y, 0.65)
+	if ground and _passage_freedom == 1.0:
+		_terrain_pitch = lerpf(_terrain_pitch, _look_ahead(), 1.0 - exp(-dt * 10.0))
+		base = clampf(base + _terrain_pitch, 4., 60.)
+		distance += absf(_terrain_pitch) * .035
 	# Keep the landing shadow visible through a high kick and its descent.
 	# Ordinary jumps have 1.2 m of headroom. Tail flight already pulls back.
 	var altitude: float = pip.position.y - _anchor
@@ -197,28 +212,98 @@ func _follow(dt: float) -> void:
 	_combat = move_toward(_combat, nearby, dt * 1.9)
 	base = lerpf(base, maxf(base, 48.0), _combat)
 	var center := Vector3(pip.position.x, height + 0.90 - 0.28 * _combat, pip.position.z)
-	# Guard the near plane against all solids. Keep the full path to the shoes
-	# clear of the deck when looking down into the gap. The tall wall has a
-	# local cutaway so orbiting at contact never snaps to a vertical view.
-	var query := PhysicsShapeQueryParameters3D.new()
-	query.shape = _probe
+	_place_camera(center, distance, base, dt)
+
+func _look_ahead() -> float:
+	# Do not chase the floor under a normal jump, a flying arc or an overpass.
+	if not pip.is_on_floor():
+		return 26.0 * smoothstep(3.5, 9., -pip.velocity.y)
+	var travel: Vector3 = pip.get_real_velocity()
+	travel.y = 0.0
+	var ahead := travel.limit_length(6.) * .4
+	if ahead.length_squared() < .04:
+		return 0.
+	var point: Vector3 = pip.position + ahead
+	var ray := PhysicsRayQueryParameters3D.create(point + Vector3.UP * 1.8, point + Vector3.DOWN * 8., 1)
+	var hit := get_world_3d().direct_space_state.intersect_ray(ray)
+	if hit.is_empty() or (hit.collider.get_parent() != ground
+			and not hit.collider.is_in_group(&"slide_terrain")):
+		return 0.
+	# Look farther down the hill when travelling away from the lens.
+	var forward := ahead.dot(Vector3.FORWARD.rotated(Vector3.UP, yaw))
+	return clampf((point.y - hit.position.y) * forward * 6., -8., 26.)
+
+func _camera_eye(foot: Vector3, center: Vector3, offset: Vector3) -> Vector3:
+	# A sweep from just above the shoes keeps ridges out of the sightline.
 	var space := get_world_3d().direct_space_state
-	var angle := base
+	_sweep.collision_mask = 1
+	_sweep.transform.origin = foot
+	_sweep.motion = center + offset - foot
+	var reach := space.cast_motion(_sweep)[0]
+	# Low branches can hide Pip's face while the line to her shoes stays clear.
+	if _excursion:
+		_sweep.transform.origin = foot + Vector3.UP * .9
+		_sweep.motion = center + offset - _sweep.transform.origin
+		reach = minf(reach, maxf(3. / offset.length(), space.cast_motion(_sweep)[0]))
+	var eye := center + offset * reach
+	# The sightline starts below the pivot. Recheck the shortened arm.
+	if reach < 1.:
+		_sweep.transform.origin = foot
+		_sweep.motion = eye - foot
+		eye = foot + _sweep.motion * space.cast_motion(_sweep)[0]
+	# In the Orchard, mask bit 4 covers the hedge cutaway and its invisible fence.
+	_sweep.collision_mask = 1 if _excursion else 5
+	_sweep.transform.origin = eye
+	_sweep.motion = Vector3.ZERO
+	return eye if space.intersect_shape(_sweep, 1).is_empty() else Vector3.INF
+
+func _place_camera(center: Vector3, distance: float, base: float, dt: float) -> void:
 	var foot: Vector3 = pip.position + Vector3.UP * .16
-	while angle < 89.:
-		var eye := center + _offset(distance, angle)
-		query.transform.origin = foot
-		query.motion = eye - foot
-		query.collision_mask = 1
-		if space.cast_motion(query)[0] >= 1.0:
-			query.collision_mask = 4
-			query.transform.origin = eye
-			query.motion = Vector3.ZERO
-			if space.intersect_shape(query,1).is_empty():
+	var preferred := clampf(base + move_toward(_lift, 0., dt * 75.), 4., 89.)
+	var best := -INF
+	var eye := center + _offset(.06, base)
+	var best_angle := base
+	# Search both ways. The nearest clear view may be over a ridge, or
+	# underneath a tree or the bridge. Keep the player's heading in either case.
+	var delta := 0.
+	while delta < 86.:
+		for angle: float in [preferred + delta, preferred - delta]:
+			if angle < 4. or angle > 89.:
+				continue
+			var candidate := _camera_eye(foot, center, _offset(distance, angle))
+			if candidate.is_finite():
+				var reach := candidate.distance_to(center)
+				var score := reach - delta * .045 - maxf(0., 2.4 - reach) * 3.
+				if score > best:
+					best = score
+					eye = candidate
+					best_angle = angle
+			if delta == 0. or best >= distance - delta * .045 - .01:
 				break
-		angle = minf(angle + 3., 89.)
-	_lift = maxf(angle - base, _lift - dt * 95.)
-	camera.position = center + _offset(distance, minf(89.,base+_lift))
+		# Limit tilt changes unless the obstacle would crowd Pip out of frame.
+		if best >= distance - delta * .045 - .01 or (
+				dt > 0. and delta >= dt * 180. and eye.distance_to(center) > 2.6):
+			break
+		delta += 1.5
+	_lift = best_angle - base
+	var length := eye.distance_to(foot)
+	if _boom > 0. and dt > 0.:
+		# A branch crossing the middle of a long arm can cut several metres
+		# off it in a single tick. Ease in before Pip flies under that branch.
+		if _excursion and length > 3. and pip.motion.clip == &"flight":
+			_sweep.collision_mask = 1
+			_sweep.transform.origin = foot + pip.get_real_velocity() * .25 + Vector3.UP * .9
+			_sweep.motion = eye - foot - Vector3.UP * .9
+			var clearance := maxf(3., get_world_3d().direct_space_state.cast_motion(_sweep)[0] * length)
+			if clearance < length:
+				length = minf(length, maxf(clearance, _boom - dt * 30.))
+		length = minf(length, _boom + dt * 10.)
+	_boom = length
+	camera.position = foot.move_toward(eye, length)
+	# A shortened arm can no longer fit both a flight and its landing spot.
+	# Reserve the middle of the frame for Pip from head to shoes at close range.
+	var room := maxf(0., length * .31 - .72)
+	center.y = pip.position.y + .72 + clampf(center.y - pip.position.y - .72, -room, room)
 	camera.look_at(center)
 
 func _offset(distance: float, degrees: float) -> Vector3:

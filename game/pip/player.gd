@@ -14,6 +14,8 @@ const FLAME = preload("res://pip/Kitsunebi.tscn")
 const RELEASE := 4.5 / 30.0
 const GLANCE_DELAY := 4.0
 const JUMP_BUFFER := 0.10
+const BANK_LIMIT := deg_to_rad(65.0)
+const BANK_RECOVERY := deg_to_rad(20.0)
 const KNOCKBACK_SPEED := 4.0
 const HIT_INVULNERABILITY := 1.25
 # Time to coast to a stop from a full run, with no extra push from the stick.
@@ -116,6 +118,7 @@ var max_health: int:
 @onready var _skid_dust: Array[CPUParticles3D] = [$Model/HeelDust, $Model/ToeDust]
 @onready var _jump_dust: CPUParticles3D = $JumpDust
 @onready var _land_dust: CPUParticles3D = $LandDust
+@onready var _default_snap := floor_snap_length
 var camera_yaw := 0.0
 ## A nearby readable object can consume a standing attack before combat starts.
 var inspect: Callable
@@ -126,6 +129,8 @@ var speed := 0.0
 var _heading := PI
 var _somersault_heading := PI
 var _braking := false
+var _bank := Vector3.ZERO
+var _bank_velocity := Vector3.ZERO
 var _buffer := 0.0
 var _idle := 0.0
 var _recoil := 0.0
@@ -184,6 +189,8 @@ func _ready() -> void:
 	_shoe.radius = 0.22
 
 func reset_at(point: Vector3, yaw := 0.0, arrival := false) -> void:
+	_bank = Vector3.ZERO
+	floor_snap_length = _default_snap
 	global_position = point
 	velocity = Vector3.ZERO
 	speed = 0.0
@@ -231,7 +238,9 @@ func _physics_process(dt: float) -> void:
 	_invulnerable_left = maxf(0.0, _invulnerable_left - dt)
 	_update_shoulder_view()
 	if read_input:
+		var incoming := velocity
 		_move(dt)
+		_update_bank(incoming)
 	# Resolve expiry before testing this tick's release.
 	_update_coat(dt)
 	_update_kitsunebi(dt)
@@ -419,6 +428,65 @@ func _movement_aim(stick: Vector2, dt: float) -> Vector3:
 		_release_stick = Vector2.ZERO
 	return Vector3(stick.x, 0, stick.y).rotated(Vector3.UP, camera_yaw)
 
+func _update_bank(incoming: Vector3) -> void:
+	# Godot classifies the first steep triangle as a wall and removes the
+	# incoming speed. Recover it only on terrain explicitly marked for sliding.
+	var normal := Vector3.ZERO
+	# Once sliding, carry through the rounded foot of the bank. Otherwise a
+	# held uphill input repeatedly catches and slips on the first steep face.
+	var threshold := cos(BANK_RECOVERY if _braking and not _bank.is_zero_approx() else floor_max_angle)
+	# At run speed the drop along an ordinary hill can exceed the short snap
+	# used for platforms. Keep that extra reach only while on the same terrain.
+	if not is_on_floor():
+		floor_snap_length = _default_snap
+	for i in get_slide_collision_count():
+		var hit := get_slide_collision(i)
+		var n := hit.get_normal()
+		if n.y < cos(BANK_LIMIT):
+			continue
+		if hit.get_collider().is_in_group(&"slide_terrain"):
+			floor_snap_length = .14
+			if n.y < threshold:
+				normal = n
+		elif n.y >= cos(floor_max_angle):
+			floor_snap_length = _default_snap
+	if not _bank.is_zero_approx() and is_on_floor() and get_floor_normal().y < threshold:
+		normal = get_floor_normal()
+	if not normal.is_zero_approx() and _bank.is_zero_approx():
+		_bank_velocity = Vector3(incoming.x, 0, incoming.z)
+	_bank = normal
+
+func _move_bank(dt: float, target: Vector3) -> void:
+	var down := Vector3(_bank.x, 0, _bank.z)
+	var side := down.cross(Vector3.UP).normalized()
+	# Gravity takes over along the fall line. The stick can still steer across it.
+	_bank_velocity += down * gravity * dt
+	var lateral := _bank_velocity.dot(side)
+	_bank_velocity += side * (move_toward(lateral, target.dot(side), acceleration * dt) - lateral)
+	velocity = _bank_velocity
+	var angle := floor_max_angle
+	var snap := floor_snap_length
+	var constant_speed := floor_constant_speed
+	floor_max_angle = BANK_LIMIT
+	floor_constant_speed = true
+	floor_snap_length = .24
+	move_and_slide()
+	floor_max_angle = angle
+	floor_constant_speed = constant_speed
+	floor_snap_length = snap
+	speed = get_position_delta().length() / dt
+	_braking = _bank_velocity.dot(down) > 0.0
+	if is_on_floor():
+		if _airborne:
+			_touch_down(0.0)
+		if not target.is_zero_approx():
+			_face_direction(target, dt)
+		motion.tick(&"skid" if _braking else _gait(speed), dt, 1.0, 0., .07)
+		motion.clear_floor()
+	else:
+		_airborne = true
+		motion.tick(&"fall", dt, 1.0, 0., .07)
+
 func _move(dt: float) -> void:
 	var stick := Input.get_vector("left", "right", "forward", "back")
 	var aim := _movement_aim(stick, dt)
@@ -443,6 +511,9 @@ func _move(dt: float) -> void:
 	_buffer = JUMP_BUFFER if Input.is_action_just_pressed("jump") else maxf(0.0, _buffer - dt)
 	# A fall or dive keeps the jump until Pip actually uses it.
 	var jump := health > 0 and _buffer > 0.0 and not _jump_spent and (grounded or _airborne)
+	if not _bank.is_zero_approx() and not jump and _recoil <= 0.0 and not _planting():
+		_move_bank(dt, target)
+		return
 	var can_leap := grounded and pose == &"run" and _recoil <= 0.0
 	if grounded and tucked:
 		can_leap = speed > lerpf(walk_speed, run_speed, 0.25) and _recoil <= 0.0

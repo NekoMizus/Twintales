@@ -210,4 +210,144 @@ func check_climbs() -> void:
 	await step(80)
 	check(pip.motion.clip == &"flight" and pip.position.y > 12., "Fly from the haystack")
 	Input.action_release("jump")
+	await check_banks(start)
+	await check_camera(start)
+	await check_trees(start)
+	await check_wheat(start)
 	start.queue_free()
+
+func check_banks(start: Marker3D) -> void:
+	start.position = Vector3(39, .25, 6)
+	for side in [-1, 1]:
+		start.rotation.y = -side * PI / 2.
+		for style in ["walk", "run", "scramble"]:
+			level.arrive_at(start)
+			await step(5)
+			Input.action_press("forward")
+			if style == "walk":
+				Input.action_press("walk")
+			var peak := .25
+			var slid := false
+			var kicked := false
+			for i in 320:
+				await process_frame
+				peak = maxf(peak, pip.position.y)
+				slid = slid or pip.motion.clip == &"skid"
+				if style != "scramble":
+					if slid and pip.position.y < .5:
+						break
+					continue
+				# Tap at the reversal and kick near the apex. Never hold for flight.
+				Input.action_release("jump")
+				Input.action_release("attack")
+				if pip.is_on_floor() and pip.motion.clip == &"skid":
+					Input.action_press("jump")
+				if pip.motion.clip == &"jump" and pip.velocity.y < 2.:
+					Input.action_press("attack")
+				kicked = kicked or pip.motion.clip == &"air_kick"
+				check(pip.motion.clip != &"flight", "Unpowered bank climb")
+				if pip.is_on_floor() and pip.position.y >= 5.49:
+					break
+			for action in ["forward", "walk", "jump", "attack"]:
+				Input.action_release(action)
+			check(slid, "Lose traction on bank %d" % side)
+			print("Bank %d %s climbed %.2f m" % [side, style, peak - .25])
+			match style:
+				"walk": check(peak > .5 and peak < 1.5, "Short walk up bank")
+				"run": check(absf((peak - .25) / 5.25 - .5) < .1, "Run halfway up bank")
+				"scramble": check(kicked and pip.position.y >= 5.49 and pip.is_on_floor(), "Reach rim")
+			if style != "scramble":
+				check(pip.position.y < .5, "Slide back despite held input")
+
+func check_camera(start: Marker3D) -> void:
+	var space: PhysicsDirectSpaceState3D = level.get_world_3d().direct_space_state
+	var hill := Vector3(0, 12, -28)
+	var grove := Vector3(6, 2.57, 4)
+	var routes := {hill: PI, Vector3(47, 5.5, 6): PI/2., Vector3(39, .25, 8): 0., grove: PI}
+	for far in [false, true]:
+		level.distant = far
+		for route: Vector3 in routes:
+			start.position = route
+			start.rotation.y = routes[route]
+			level.arrive_at(start)
+			await step(5)
+			var heading: float = level.yaw
+			var previous: Vector3 = level.camera.position - pip.position
+			var max_tilt := 0.
+			Input.action_press("forward")
+			for i in 195:
+				if route == grove and i == 19:
+					Input.action_press("jump")
+				await process_frame
+				var offset: Vector3 = level.camera.position - pip.position
+				var sight := PhysicsRayQueryParameters3D.create(level.camera.position, pip.position + Vector3.UP*.16, 1)
+				check(space.intersect_ray(sight).is_empty(), "Clear sightline on %s" % route)
+				check(level.camera.is_position_in_frustum(pip.position) and
+						level.camera.is_position_in_frustum(pip.position + Vector3.UP*1.43), "Keep Pip in frame")
+				if route == hill:
+					check(pip.is_on_floor() and previous.distance_to(offset) < .35, "Smooth downhill run")
+					max_tilt = maxf(max_tilt, level._terrain_pitch)
+				if route == grove and pip.motion.clip == &"flight":
+					check(previous.distance_to(offset) < 1.5, "Ease under the canopy")
+				previous = offset
+			Input.action_release("forward")
+			Input.action_release("jump")
+			check(is_equal_approx(level.yaw, heading), "Preserve chosen yaw")
+			if route == hill:
+				check(max_tilt > 6. and pip.position.y < 7., "Look down over hill")
+	level.distant = false
+
+func check_trees(start: Marker3D) -> void:
+	var model: Node3D = mill.room.get_node("Landscape")
+	var space := model.get_world_3d().direct_space_state
+	var crowns := model.find_children("Crown *", "StaticBody3D", false, false)
+	check(crowns.size() == 56, "All apple trees and six giant crown sections")
+	var highest := Vector3.ZERO
+	var ordinary := Vector3.ZERO
+	for body: StaticBody3D in crowns:
+		var id := body.name.trim_prefix("Crown ")
+		var mesh: MeshInstance3D = model.get_node(id if id.begins_with("Bramley") else "Boughs " + id)
+		var top := mesh.get_aabb().end.y
+		var cap := Vector3.ZERO
+		var count := 0
+		for p in mesh.mesh.get_faces():
+			if is_equal_approx(p.y, top):
+				cap += p
+				count += 1
+		cap = mesh.to_global(cap / count)
+		var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(
+				cap + Vector3.UP*.02, cap - Vector3.UP*.02, 1))
+		check(not hit.is_empty() and hit.collider == body and hit.normal.y > .99, "Flat cap " + id)
+		if cap.y > highest.y:
+			highest = cap
+		if id == "00":
+			ordinary = cap
+	for cap: Vector3 in [ordinary, highest]:
+		start.global_position = cap + Vector3.UP * 2.
+		level.arrive_at(start)
+		await step(60)
+		check(pip.is_on_floor() and pip.position.distance_to(cap) < .015, "Land on the leaves")
+	var middle := ordinary - Vector3.UP*2.
+	for dir in [Vector3.LEFT, Vector3.RIGHT, Vector3.FORWARD, Vector3.BACK]:
+		var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(middle + dir*4., middle, 1))
+		check(not hit.is_empty() and hit.collider == model.get_node("Crown 00"), "Solid canopy sides")
+	var below := middle + Vector3.RIGHT * .8
+	var underside := space.intersect_ray(PhysicsRayQueryParameters3D.create(below + Vector3.DOWN*4., below, 1))
+	check(not underside.is_empty() and underside.collider == model.get_node("Crown 00"), "Solid underside")
+
+func check_wheat(start: Marker3D) -> void:
+	var model: Node3D = mill.room.get_node("Landscape")
+	var fields := model.find_children("Grain *", "MeshInstance3D", false, false)
+	check(not fields.is_empty(), "Wheat fields present")
+	for field: MeshInstance3D in fields:
+		var grain := field.get_active_material(0) as ShaderMaterial
+		check(grain.get_shader_parameter("wheat") and not grain.get_shader_parameter("foliage"),
+				"Standing wheat without a cutaway")
+	start.position = Vector3(-30, 2.75, 17)
+	start.rotation.y = PI/2.
+	level.arrive_at(start)
+	await step(5)
+	Input.action_press("forward")
+	await step(65)
+	Input.action_release("forward")
+	check(mill.room.to_local(pip.position).x < -35., "Run through wheat")

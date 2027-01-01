@@ -1,0 +1,9 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://orchard/harvest.gdshader" id="paint"]
+[ext_resource type="Texture2D" path="res://orchard/Harvest.png" id="atlas"]
+
+[resource]
+shader = ExtResource("paint")
+shader_parameter/atlas = ExtResource("atlas")
+shader_parameter/wheat = true
