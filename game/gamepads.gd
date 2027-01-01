@@ -10,6 +10,7 @@ const SWITCH := {&"jump": JOY_BUTTON_B, &"attack": JOY_BUTTON_A,
 		&"turn_left": JOY_BUTTON_DPAD_LEFT, &"turn_right": JOY_BUTTON_DPAD_RIGHT}
 # Native SDL reports C-Up as Y, C-Right as Back and C-Down as the right trigger.
 const N64 := {&"jump": JOY_BUTTON_A, &"attack": JOY_BUTTON_B, &"transform_coat": JOY_BUTTON_Y,
+		&"celebrate": JOY_BUTTON_DPAD_DOWN,
 		&"turn_left": JOY_BUTTON_X, &"turn_right": JOY_BUTTON_BACK}
 const WII := {&"jump": JOY_BUTTON_A, &"attack": JOY_BUTTON_B,
 		&"transform_coat": JOY_BUTTON_DPAD_UP, &"celebrate": JOY_BUTTON_DPAD_DOWN,

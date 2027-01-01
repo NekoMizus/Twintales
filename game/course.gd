@@ -168,7 +168,8 @@ func _look_around(dt: float) -> void:
 			deg_to_rad(-85.0), deg_to_rad(85.0))
 
 func _orbit(dt: float) -> void:
-	if Input.is_action_just_pressed("distance"):
+	var down := Input.is_action_just_pressed("celebrate")
+	if Input.is_action_just_pressed("distance") or (down and not Input.is_action_pressed("crouch")):
 		distant = not distant
 	var pan := Input.get_axis("pan_left", "pan_right")
 	var turn := int(Input.is_action_just_pressed("turn_left")) - int(Input.is_action_just_pressed("turn_right"))
@@ -198,9 +199,8 @@ func _orbit(dt: float) -> void:
 		var duration := turn_duration if _stepping else recenter_duration
 		_recenter_progress = minf(1.0, _recenter_progress + dt / duration) if duration > 0.0 else 1.0
 		yaw = lerpf(_recenter_from, _recenter_target, smoothstep(0.0, 1.0, _recenter_progress))
-	# On N64 adapters the vertical C buttons also drive camera tilt.
-	if not Input.is_action_pressed("transform_coat") and not (
-			Input.is_action_pressed("crouch") and Input.is_action_pressed("celebrate")):
+	# N64 adapters can report the vertical C buttons as right-stick tilt.
+	if not Input.is_action_pressed("transform_coat") and not Input.is_action_pressed("celebrate"):
 		pitch = clampf(pitch + Input.get_axis("tilt_up", "tilt_down") * dt * 64., 4., 52.)
 	# The ordinary orbit can lift over an obstruction. Under an arch that
 	# would put a roof between the camera and Pip, so look through the opening.

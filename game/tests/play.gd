@@ -240,15 +240,16 @@ func run() -> void:
 	await step()
 	check(m.clip == "hurt", "damage resumes after invulnerability")
 	await reset()
-	for button in [JOY_BUTTON_Y, JOY_BUTTON_B, JOY_BUTTON_DPAD_DOWN]:
+	for button in [JOY_BUTTON_Y, JOY_BUTTON_B]:
 		await press_button(button)
-		check(m.clip == "idle" and not p.reaction.active, "unused face buttons and bare directions")
+		check(m.clip == "idle" and not p.reaction.active, "unused face buttons")
 	Input.action_press("crouch")
 	await step(20)
 	await press_button(JOY_BUTTON_DPAD_DOWN)
 	await step(62)
 	Input.action_release("crouch")
 	check(m.clip=="celebrate" and m.face.channels[0]==2,"crouch + D-pad Down celebrates")
+	check(not level.distant, "celebrating keeps the close view")
 	await step(40)
 	check(m.clip=="idle","celebrate recovery")
 	await reset(Vector3(0,0,-1.))
@@ -305,6 +306,14 @@ func camera_buttons() -> void:
 	for layout in [PADS.STANDARD, PADS.SWITCH, PADS.N64]:
 		PADS.bind_buttons({test_pad: layout})
 		await reset()
+		var close: Vector3 = level.camera.position
+		await press_button(JOY_BUTTON_DPAD_DOWN, 35)
+		check(level.distant and level.camera.position.z > close.z + 2.0 and m.clip == "idle",
+				"holding Down pulls back once")
+		await step()
+		await press_button(JOY_BUTTON_DPAD_DOWN)
+		await step(25)
+		check(not level.distant and level.camera.position.is_equal_approx(close), "Down restores close view")
 		var left := JOY_BUTTON_X if layout == PADS.N64 else JOY_BUTTON_DPAD_LEFT
 		var right := JOY_BUTTON_BACK if layout == PADS.N64 else JOY_BUTTON_DPAD_RIGHT
 		await press_button(left)
