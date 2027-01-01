@@ -4,6 +4,7 @@ const Bell = preload("res://bell/bell.gd")
 const Player = preload("res://pip/player.gd")
 const SHEETS = [preload("res://bell/Silver.png"), preload("res://bell/Gold.png")]
 
+@onready var _counter := $HUD/Counter
 var player: Player
 var _bells: Array[Bell] = []
 var _collected: Array[int] = [0, 0]
@@ -28,23 +29,20 @@ func start(active: Player, taken: Dictionary[NodePath, bool]) -> void:
 			_bells.append(area)
 			area.collected.connect(_collect.bind(path, area.metal))
 	_icon.region = Rect2(0, 0, 64, 64)
-	$HUD/Icon.texture = _icon
+	$HUD/Counter/Icon.texture = _icon
 	player.hero_changed.connect(_refresh)
 	_refresh()
 
 func _refresh() -> void:
+	_counter.dismiss()
+	var metal := Bell.metal_for(player.hero)
+	_icon.atlas = SHEETS[metal]
+	_counter.set_count(_collected[metal], _total[metal])
 	for bell in _bells:
 		bell.refresh(player)
-	_icon.atlas = SHEETS[Bell.metal_for(player.hero)]
-	_update_count()
 
 func _collect(path: NodePath, metal: Bell.Metal) -> void:
 	_taken[path] = true
 	_collected[metal] += 1
-	_update_count()
-
-func _update_count() -> void:
-	var metal := Bell.metal_for(player.hero)
-	$HUD.visible = _total[metal] > 0
-	$HUD/Count.text = "%d/%d" % [_collected[metal], _total[metal]]
-	$HUD/Count.modulate = Color("ffdf4b") if _collected[metal] == _total[metal] else Color.WHITE
+	_counter.set_count(_collected[metal], _total[metal])
+	_counter.reveal()

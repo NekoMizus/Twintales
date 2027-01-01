@@ -1,0 +1,55 @@
+id: "0036"
+started_at: "2027-01-01T08:48:35.393Z"
+prompt: "Make collectible HUD only show up when you the collect the item then disappear after a few seconds if you haven't collected any in a while. It should slide in and out as well as fade. Don't show the /X, only show the amount you have collected so far."
+client: "Codex 0.180.0"
+provider: "openai"
+agents:
+  primary:
+    model: "gpt-6.3-astra"
+    reasoning_effort: "medium"
+  reviewer:
+    role: "Independent privacy review"
+    model: null
+    reasoning_effort: null
+    status: "skipped"
+    finding: null
+references:
+  skills_used:
+    - "record-history"
+  hooks_observed: []
+  instruction_files_consulted:
+    - "AGENTS.md"
+  mcp: []
+usage:
+  source: "Codex token_count events, cumulative totals minus prior turns"
+  scope: "Current turn through as_of, including repeated context. Cached input and reasoning output are subsets of input and output respectively. Later calls and the final response are excluded."
+  primary:
+    as_of: "2027-01-01T08:50:35.997Z"
+    input_tokens: 489538
+    cached_input_tokens: 463691
+    cache_write_input_tokens: 0
+    output_tokens: 3679
+    reasoning_output_tokens: 233
+    total_tokens: 493217
+  reviewer:
+    as_of: null
+    input_tokens: null
+    cached_input_tokens: null
+    cache_write_input_tokens: null
+    output_tokens: null
+    reasoning_output_tokens: null
+    total_tokens: null
+  combined:
+    input_tokens: 489538
+    cached_input_tokens: 463691
+    cache_write_input_tokens: 0
+    output_tokens: 3679
+    reasoning_output_tokens: 233
+    total_tokens: 493217
+changes:
+  created:
+    - "game/collectible_hud.gd"
+    - "game/collectible_hud.gd.uid"
+    - "history/0036.yaml"
+  committed: false
+  pushed: false

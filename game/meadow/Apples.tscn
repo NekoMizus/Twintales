@@ -1,5 +1,6 @@
 [gd_scene format=3]
 
+[ext_resource type="Script" path="res://collectible_hud.gd" id="hud"]
 [ext_resource type="PackedScene" path="res://apple/Pickup.tscn" id="pickup"]
 [ext_resource type="Script" path="res://meadow/apples.gd" id="counter"]
 [ext_resource type="Texture2D" path="res://apple/Turn.png" id="sheet"]
@@ -75,7 +76,11 @@ position = Vector3(-1.8, 0, 0.1)
 
 [node name="HUD" type="CanvasLayer" parent="."]
 
-[node name="Icon" type="TextureRect" parent="HUD"]
+[node name="Counter" type="Control" parent="HUD"]
+mouse_filter = 2
+script = ExtResource("hud")
+
+[node name="Icon" type="TextureRect" parent="HUD/Counter"]
 offset_left = 8.0
 offset_top = 7.0
 offset_right = 32.0
@@ -85,7 +90,7 @@ mouse_filter = 2
 texture = SubResource("apple")
 expand_mode = 1
 
-[node name="Count" type="Label" parent="HUD"]
+[node name="Count" type="Label" parent="HUD/Counter"]
 offset_left = 34.0
 offset_top = 7.0
 offset_right = 95.0

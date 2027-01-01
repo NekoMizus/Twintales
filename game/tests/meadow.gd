@@ -71,7 +71,9 @@ func check_apples(level) -> void:
 	var trail = apples.get_node("Trail")
 	var first = trail.get_child(0)
 	var total: int = trail.get_child_count()
-	var count: Label = apples.get_node("HUD/Count")
+	var count: Label = apples.get_node("HUD/Counter/Count")
+	var counter: Control = count.get_parent()
+	check(not counter.visible, "Hide the counter on spawn")
 	check(apples.collected == 0 and total > 0, "No apples awarded on spawn")
 
 	Input.action_press("forward")
@@ -85,16 +87,33 @@ func check_apples(level) -> void:
 		level.pip.reset_at(pickup.global_position)
 		await step(3)
 		check(apples.collected == pickup.get_index() + 1, "Collect %s once" % pickup.name)
-	check(count.text == "%d/%d" % [total, total], "Complete apple counter")
+	check(count.text == str(total), "Complete apple counter")
 
 	# Restart while the last apple is still popping up.
 	Input.action_press("reset")
 	await step(2)
 	Input.action_release("reset")
 	await step(24)
-	check(count.text == "0/%d" % total, "Clear the apple counter")
+	check(count.text == "0" and not counter.visible, "Clear the apple counter")
 	for pickup in trail.get_children():
 		check(pickup.visible and pickup.monitoring, "Restore %s on restart" % pickup.name)
 	level.pip.reset_at(first.global_position)
 	await step(3)
 	check(apples.collected == 1, "Collect again after restart")
+	await step(5)
+	check(counter.visible and counter.position.y < 0 and counter.modulate.a > 0.0
+			and counter.modulate.a < 1.0, "Slide and fade in")
+	await step(150)
+	level.pip.reset_at(trail.get_child(1).global_position)
+	await step(70)
+	check(count.text == "2" and counter.position.y == 0 and counter.modulate.a == 1.0,
+			"Another apple extends the display")
+	await step(118)
+	check(counter.position.y < 0 and counter.modulate.a > 0.0 and counter.modulate.a < 1.0,
+			"Slide and fade out")
+	level.pip.reset_at(trail.get_child(2).global_position)
+	await step(20)
+	check(count.text == "3" and counter.visible and counter.modulate.a == 1.0,
+			"A pickup during the exit brings the counter back")
+	await step(205)
+	check(not counter.visible, "Hide after inactivity")
