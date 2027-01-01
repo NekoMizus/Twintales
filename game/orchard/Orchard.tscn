@@ -145,3 +145,25 @@ metal = 0
 position = Vector3(72.54999, 2.09626, 17.2)
 rotation = Vector3(0.029102, 0.002932, 0.200776)
 metal = 1
+
+[node name="WheatField" type="Node3D" parent="Bells"]
+
+[node name="Ring00" parent="Bells/WheatField" instance=ExtResource("bell")]
+position = Vector3(-30, 2.67308, 18)
+metal = 0
+
+[node name="Ring01" parent="Bells/WheatField" instance=ExtResource("bell")]
+position = Vector3(-28.09789, 2.75359, 16.61803)
+metal = 0
+
+[node name="Ring02" parent="Bells/WheatField" instance=ExtResource("bell")]
+position = Vector3(-28.82443, 2.86517, 14.38197)
+metal = 0
+
+[node name="Ring03" parent="Bells/WheatField" instance=ExtResource("bell")]
+position = Vector3(-31.17557, 2.85701, 14.38197)
+metal = 0
+
+[node name="Ring04" parent="Bells/WheatField" instance=ExtResource("bell")]
+position = Vector3(-31.90211, 2.72488, 16.61803)
+metal = 0
