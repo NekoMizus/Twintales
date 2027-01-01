@@ -2,6 +2,7 @@
 
 blender -b art/Apple.blend --python-exit-code 1 -P tools/export_apple.py
 blender -b art/Heart.blend --python-exit-code 1 -P tools/export_apple.py
+blender -b art/Bell.blend --python-exit-code 1 -P tools/export_apple.py
 """
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -9,15 +10,15 @@ from tempfile import TemporaryDirectory
 import bpy
 
 asset = Path(bpy.data.filepath).stem
-if asset not in {"Apple", "Heart"}:
-    raise ValueError("Open Apple.blend or Heart.blend to export the billboard")
+if asset not in {"Apple", "Heart", "Bell"}:
+    raise ValueError("Open Apple.blend, Heart.blend or Bell.blend to export the billboard")
 output = Path(__file__).resolve().parents[1] / "game" / asset.lower()
 source = bpy.data.scenes["Turntable"]
 billboard = bpy.data.scenes["Billboard"]
 card = billboard.objects["Card"]
 
 
-def bake_turn():
+def bake_turn(filename: str) -> None:
     """Pack Blender's bottom-up pixels into four rows, frame one at top left."""
     bpy.context.window.scene = source
     size = 64
@@ -47,14 +48,21 @@ def bake_turn():
 
     atlas = bpy.data.images.new("Bake", width, width, alpha=True)
     atlas.pixels[:] = pixels
-    atlas.filepath_raw = str(output / "Turn.png")
+    atlas.filepath_raw = str(output / filename)
     atlas.file_format = "PNG"
     atlas.save()
     bpy.data.images.remove(atlas)
 
 
 output.mkdir(exist_ok=True)
-bake_turn()
+if asset == "Bell":
+    # Both finishes are painted on the same turning shell.
+    finish = bpy.data.materials["Burnished metal"].node_tree.nodes["Finish"]
+    for metal in ("Silver", "Gold"):
+        finish.layer_name = metal
+        bake_turn(f"{metal}.png")
+else:
+    bake_turn("Turn.png")
 # The camera constraint and animated UV material are preview-only.
 # Godot applies the equivalent camera transform and frame selection in a shader.
 bpy.context.window.scene = billboard

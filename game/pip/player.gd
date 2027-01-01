@@ -6,6 +6,15 @@ signal tail_whip_hit(target: CollisionObject3D)
 signal aerial_attack_requested
 signal health_changed
 signal heart_collected(origin: Vector3, previous_hp: int)
+signal hero_changed
+
+enum Hero { PIP, FELIDAY }
+
+var hero: Hero = Hero.PIP:
+	set(value):
+		if hero != value:
+			hero = value
+			hero_changed.emit()
 
 const HP_PER_HEART := 4
 const Kitsunebi = preload("res://pip/kitsunebi.gd")

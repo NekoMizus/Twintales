@@ -1,0 +1,25 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://Pickup.tscn" id="base"]
+[ext_resource type="PackedScene" path="res://bell/Bell.glb" id="model"]
+[ext_resource type="Script" path="res://bell/bell.gd" id="bell"]
+[ext_resource type="Shader" path="res://apple/turn.gdshader" id="turn"]
+[ext_resource type="Texture2D" path="res://bell/Silver.png" id="silver"]
+[ext_resource type="Texture2D" path="res://bell/Gold.png" id="gold"]
+
+[sub_resource type="ShaderMaterial" id="silver"]
+shader = ExtResource("turn")
+shader_parameter/frames = ExtResource("silver")
+shader_parameter/gray_brightness = 0.5
+
+[sub_resource type="ShaderMaterial" id="gold"]
+shader = ExtResource("turn")
+shader_parameter/frames = ExtResource("gold")
+shader_parameter/gray_brightness = 0.5
+
+[node name="Bell" instance=ExtResource("base")]
+script = ExtResource("bell")
+silver = SubResource("silver")
+gold = SubResource("gold")
+
+[node name="Bell" parent="Sprite" instance=ExtResource("model")]

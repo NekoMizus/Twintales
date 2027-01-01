@@ -2,6 +2,7 @@ shader_type spatial;
 render_mode unshaded;
 
 uniform sampler2D frames : source_color, filter_linear, repeat_disable;
+uniform float gray_brightness = 1.0;
 instance uniform bool grayed_out = false;
 
 void vertex() {
@@ -21,7 +22,7 @@ void fragment() {
 	vec4 pixel = texture(frames, UV);
 	ALBEDO = pixel.rgb;
 	if (grayed_out) {
-		ALBEDO = vec3(dot(pixel.rgb, vec3(0.45, 0.40, 0.15)));
+		ALBEDO = vec3(dot(pixel.rgb, vec3(0.45, 0.40, 0.15)) * gray_brightness);
 	}
 	ALPHA = pixel.a;
 	ALPHA_SCISSOR_THRESHOLD = 0.5;
