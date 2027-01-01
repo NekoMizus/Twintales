@@ -5,6 +5,10 @@ signal restarted
 ## Time to swing in front of Pip (L) or behind her (R). Zero snaps instantly.
 @export_range(0.0, 1.0, 0.01, "suffix:s") var recenter_duration := 0.18
 
+## One D-pad or C-button press rotates by this angle, even after release.
+@export_range(5., 90., 1., "degrees") var turn_angle := 45.0
+@export_range(0.05, 0.5, 0.01, "suffix:s") var turn_duration := 0.2
+
 @export_range(4., 52., 1., "degrees") var starting_pitch := 17.0
 @export var reset_height := -4.0
 ## A Blender floor with the landing shader replaces the movement test track.
@@ -17,6 +21,7 @@ signal restarted
 var yaw := 0.0
 var _recenter_from := 0.0
 var _recenter_target := 0.0
+var _stepping := false
 var _looking := false
 var _held_view := &""
 var _recenter_progress := 1.0
@@ -155,7 +160,7 @@ func _look_around(dt: float) -> void:
 		camera.rotation = Vector3(0.0, pip.model.rotation.y - PI, 0.0)
 	camera.position = pip.position + Vector3.UP * 1.0
 	var look := Input.get_vector("left", "right", "forward", "back")
-	look.x += Input.get_axis("pan_left", "pan_right")
+	look.x += Input.get_axis("pan_left", "pan_right") + Input.get_axis("turn_left", "turn_right")
 	if not Input.is_action_pressed("transform_coat"):
 		look.y += Input.get_axis("tilt_up", "tilt_down")
 	camera.rotation.y -= clampf(look.x, -1.0, 1.0) * 2.7 * dt
@@ -166,8 +171,10 @@ func _orbit(dt: float) -> void:
 	if Input.is_action_just_pressed("distance"):
 		distant = not distant
 	var pan := Input.get_axis("pan_left", "pan_right")
+	var turn := int(Input.is_action_just_pressed("turn_left")) - int(Input.is_action_just_pressed("turn_right"))
 	var view: StringName = pip.shoulder_view
 	if view != &"":
+		_stepping = false
 		if view != _held_view:
 			_recenter_from = yaw
 			_recenter_target = yaw
@@ -178,9 +185,18 @@ func _orbit(dt: float) -> void:
 	elif pan != 0.0:
 		_recenter_progress = 1.0
 		yaw -= pan * 2.7 * dt
+	elif turn != 0:
+		# Rapid taps build on the requested angle, even midway through a turn.
+		if not _stepping or _recenter_progress >= 1.0:
+			_recenter_target = yaw
+		_recenter_target += turn * deg_to_rad(turn_angle)
+		_recenter_from = yaw
+		_recenter_progress = 0.0
+		_stepping = true
 	_held_view = view
 	if view != &"" or _recenter_progress < 1.0:
-		_recenter_progress = minf(1.0, _recenter_progress + dt / recenter_duration) if recenter_duration > 0.0 else 1.0
+		var duration := turn_duration if _stepping else recenter_duration
+		_recenter_progress = minf(1.0, _recenter_progress + dt / duration) if duration > 0.0 else 1.0
 		yaw = lerpf(_recenter_from, _recenter_target, smoothstep(0.0, 1.0, _recenter_progress))
 	# On N64 adapters the vertical C buttons also drive camera tilt.
 	if not Input.is_action_pressed("transform_coat") and not (
@@ -193,6 +209,8 @@ func _orbit(dt: float) -> void:
 		var offset := angle_difference(_passage_yaw, yaw)
 		if absf(offset) > arc:
 			pip.hold_heading()
+			if _stepping:
+				_recenter_progress = 1.0
 			yaw = _passage_yaw + clampf(offset, -arc, arc)
 		_lift = minf(_lift, 85.0 * _passage_freedom)
 	pip.camera_yaw = yaw

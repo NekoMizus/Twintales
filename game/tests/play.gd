@@ -305,12 +305,19 @@ func camera_buttons() -> void:
 	for layout in [PADS.STANDARD, PADS.SWITCH, PADS.N64]:
 		PADS.bind_buttons({test_pad: layout})
 		await reset()
-		await press_button(JOY_BUTTON_X if layout == PADS.N64 else JOY_BUTTON_DPAD_LEFT, 10)
-		check(is_equal_approx(level.yaw, 0.45) and m.clip == "idle", "left camera orbit")
+		var left := JOY_BUTTON_X if layout == PADS.N64 else JOY_BUTTON_DPAD_LEFT
+		var right := JOY_BUTTON_BACK if layout == PADS.N64 else JOY_BUTTON_DPAD_RIGHT
+		await press_button(left)
+		check(level.yaw > 0.0 and level.yaw < PI / 4, "tap starts a smooth orbit")
+		await step(15)
+		check(is_equal_approx(level.yaw, PI / 4) and m.clip == "idle", "tap completes after release")
+		await press_button(right, 45)
+		check(is_zero_approx(level.yaw) and m.clip == "idle", "hold turns only once")
+		await press_button(left)
 		await step(3)
-		check(is_equal_approx(level.yaw, 0.45), "orbit stops on release")
-		await press_button(JOY_BUTTON_BACK if layout == PADS.N64 else JOY_BUTTON_DPAD_RIGHT, 10)
-		check(is_zero_approx(level.yaw) and m.clip == "idle", "right camera orbit")
+		await press_button(left)
+		await step(15)
+		check(is_equal_approx(level.yaw, PI / 2), "quick taps make two full turns of 45 degrees")
 	PADS.bind_buttons({test_pad: PADS.STANDARD})
 	var duration: float = level.recenter_duration
 	for button in [JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_RIGHT_SHOULDER]:

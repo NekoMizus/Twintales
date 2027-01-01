@@ -4,16 +4,16 @@ extends Node
 # labels on Nintendo pads and keep Cross/Square on PlayStation.
 const STANDARD := {&"jump": JOY_BUTTON_A, &"attack": JOY_BUTTON_X,
 		&"transform_coat": JOY_BUTTON_DPAD_UP, &"celebrate": JOY_BUTTON_DPAD_DOWN,
-		&"pan_left": JOY_BUTTON_DPAD_LEFT, &"pan_right": JOY_BUTTON_DPAD_RIGHT}
+		&"turn_left": JOY_BUTTON_DPAD_LEFT, &"turn_right": JOY_BUTTON_DPAD_RIGHT}
 const SWITCH := {&"jump": JOY_BUTTON_B, &"attack": JOY_BUTTON_A,
 		&"transform_coat": JOY_BUTTON_DPAD_UP, &"celebrate": JOY_BUTTON_DPAD_DOWN,
-		&"pan_left": JOY_BUTTON_DPAD_LEFT, &"pan_right": JOY_BUTTON_DPAD_RIGHT}
+		&"turn_left": JOY_BUTTON_DPAD_LEFT, &"turn_right": JOY_BUTTON_DPAD_RIGHT}
 # Native SDL reports C-Up as Y, C-Right as Back and C-Down as the right trigger.
 const N64 := {&"jump": JOY_BUTTON_A, &"attack": JOY_BUTTON_B, &"transform_coat": JOY_BUTTON_Y,
-		&"pan_left": JOY_BUTTON_X, &"pan_right": JOY_BUTTON_BACK}
+		&"turn_left": JOY_BUTTON_X, &"turn_right": JOY_BUTTON_BACK}
 const WII := {&"jump": JOY_BUTTON_A, &"attack": JOY_BUTTON_B,
 		&"transform_coat": JOY_BUTTON_DPAD_UP, &"celebrate": JOY_BUTTON_DPAD_DOWN,
-		&"pan_left": JOY_BUTTON_DPAD_LEFT, &"pan_right": JOY_BUTTON_DPAD_RIGHT}
+		&"turn_left": JOY_BUTTON_DPAD_LEFT, &"turn_right": JOY_BUTTON_DPAD_RIGHT}
 
 func _ready() -> void:
 	Input.joy_connection_changed.connect(_refresh.unbind(2))
@@ -46,9 +46,7 @@ static func bind_buttons(pads: Dictionary) -> void:
 		pads = {-1: STANDARD}
 	for action in STANDARD:
 		for event in InputMap.action_get_events(action):
-			# Keep the shared right-stick camera axes when pads reconnect.
-			if event is InputEventJoypadButton or (event is InputEventJoypadMotion
-					and action in [&"transform_coat", &"celebrate"]):
+			if event is InputEventJoypadButton or event is InputEventJoypadMotion:
 				InputMap.action_erase_event(action, event)
 		for device in pads:
 			if not pads[device].has(action):
@@ -57,8 +55,16 @@ static func bind_buttons(pads: Dictionary) -> void:
 			button.device = device
 			button.button_index = pads[device][action]
 			InputMap.action_add_event(action, button)
+	# N64 adapters can expose digital C buttons as the right stick.
+	for action in [&"pan_left", &"pan_right"]:
+		for event in InputMap.action_get_events(action):
+			if event is InputEventJoypadMotion:
+				InputMap.action_erase_event(action, event)
 	for device in pads:
-		if pads[device] == N64:
+		var n64: bool = pads[device] == N64
+		_bind_axis(device, &"turn_left" if n64 else &"pan_left", JOY_AXIS_RIGHT_X, -1.0)
+		_bind_axis(device, &"turn_right" if n64 else &"pan_right", JOY_AXIS_RIGHT_X, 1.0)
+		if n64:
 			_bind_axis(device, &"celebrate", JOY_AXIS_TRIGGER_RIGHT, 1.0)
 			# Some adapters expose the C buttons as a right stick.
 			_bind_axis(device, &"transform_coat", JOY_AXIS_RIGHT_Y, -1.0)

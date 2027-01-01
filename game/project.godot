@@ -209,6 +209,14 @@ back={
 "script": null
 )]
 }
+turn_left={
+"deadzone": 0.5,
+"events": []
+}
+turn_right={
+"deadzone": 0.5,
+"events": []
+}
 pan_left={
 "deadzone": 0.18,
 "events": [Object(InputEventKey,

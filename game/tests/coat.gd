@@ -49,7 +49,7 @@ func check_fur(player, expected: bool) -> void:
 
 func hold(device: int, ticks: int, start: bool) -> void:
 	send(device, true)
-	check(Input.is_action_pressed("transform_coat") and Input.get_axis("pan_left", "pan_right") == 0.0,
+	check(Input.is_action_pressed("transform_coat") and Input.get_axis("turn_left", "turn_right") == 0.0,
 			"coat without camera input")
 	var duration := roundi(pip.transform_hold_duration * 60)
 	for t in range(1, ticks + 1):
@@ -175,10 +175,16 @@ func run() -> void:
 		for device in [PS, N64]:
 			await look_around(level, device)
 			send_axis(device, JOY_AXIS_RIGHT_X, -1.0)
-			check(Input.is_action_pressed("pan_left") and not Input.is_action_pressed("transform_coat")
+			check(Input.is_action_pressed("turn_left" if device == N64 else "pan_left")
+					and not Input.is_action_pressed("transform_coat")
 					and not Input.is_action_pressed("kitsunebi"), "right stick only pans")
 			send_axis(device, JOY_AXIS_RIGHT_X, 0.0)
-		await process_frame
+		await step(15)
+		check(is_equal_approx(level.yaw, PI / 4), "adapter C-Left tap completes one step")
+		send_axis(N64, JOY_AXIS_RIGHT_X, 1.0)
+		await step(30)
+		send_axis(N64, JOY_AXIS_RIGHT_X, 0.0)
+		check(is_zero_approx(level.yaw), "held adapter C-Right returns to center once")
 		if count >= 3:
 			await chords(level)
 			# Entering the unlocked state while already held needs a fresh edge.
