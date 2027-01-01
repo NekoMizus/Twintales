@@ -3,6 +3,8 @@ extends "res://doorway.gd"
 signal excursion(spawn: Marker3D)
 signal counter_visible(enabled: bool)
 
+var _taken: Dictionary[NodePath, bool]
+
 @onready var plaque: Node3D = $Model/Plaque
 @onready var prompt: Label = $Curtain/Read
 @onready var panel: Control = $Curtain/Panel
@@ -30,6 +32,7 @@ func _can_read() -> bool:
 func _inspect() -> bool:
 	if not _can_read():
 		return false
+	$Curtain/Panel/Text.text = "Oinker's Orchard\nCatbells: %d" % _taken.size()
 	panel.visible = not panel.visible
 	return true
 
@@ -46,10 +49,13 @@ func _place_destination() -> void:
 	room.position = Vector3(640, 0, 0)
 
 func _on_arrival(marker: Marker3D) -> void:
+	if room:
+		room.get_node("Bells").start(player, _taken)
 	excursion.emit(marker if room else null)
 	counter_visible.emit(room == null)
 
 func reset() -> void:
+	_taken.clear()
 	super()
 	panel.hide()
 	prompt.hide()

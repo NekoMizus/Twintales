@@ -1,9 +1,15 @@
+@tool
 extends "res://pickup.gd"
 
 const Player = preload("res://pip/player.gd")
 enum Metal { SILVER, GOLD }
 
-@export var metal: Metal = Metal.SILVER
+## Pip collects silver bells. Feliday collects gold bells.
+@export var metal: Metal = Metal.SILVER:
+	set(value):
+		metal = value
+		if is_node_ready() and Engine.is_editor_hint():
+			card.material_override = silver if metal == Metal.SILVER else gold
 @export var silver: ShaderMaterial
 @export var gold: ShaderMaterial
 
@@ -13,7 +19,7 @@ var player: Player
 func _ready() -> void:
 	card.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	card.material_override = silver if metal == Metal.SILVER else gold
-	card.set_instance_shader_parameter(&"grayed_out", true)
+	card.set_instance_shader_parameter(&"grayed_out", not Engine.is_editor_hint())
 
 static func metal_for(hero: Player.Hero) -> Metal:
 	return Metal.SILVER if hero == Player.Hero.PIP else Metal.GOLD

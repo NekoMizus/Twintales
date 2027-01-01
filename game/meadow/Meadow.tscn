@@ -3,7 +3,6 @@
 [ext_resource type="PackedScene" path="res://Course.tscn" id="base"]
 [ext_resource type="PackedScene" path="res://meadow/Meadow.glb" id="landscape"]
 [ext_resource type="PackedScene" path="res://meadow/Apples.tscn" id="apples"]
-[ext_resource type="PackedScene" path="res://meadow/Bells.tscn" id="bells"]
 [ext_resource type="PackedScene" path="res://den/Den.tscn" id="den"]
 [ext_resource type="PackedScene" path="res://orchard/Windmill.tscn" id="mill"]
 
@@ -22,9 +21,6 @@ far = 370.0
 
 [node name="Apples" parent="." instance=ExtResource("apples")]
 
-[node name="Bells" parent="." node_paths=PackedStringArray("player") instance=ExtResource("bells")]
-player = NodePath("../Pip")
-
 [node name="Den" parent="." node_paths=PackedStringArray("player") instance=ExtResource("den")]
 position = Vector3(0, 0, -17.12)
 player = NodePath("../Pip")
@@ -35,7 +31,6 @@ rotation = Vector3(0, 0.353, 0)
 player = NodePath("../Pip")
 
 [connection signal="restarted" from="." to="Apples" method="reset"]
-[connection signal="restarted" from="." to="Bells" method="reset"]
 [connection signal="restarted" from="." to="Den" method="reset"]
 [connection signal="arrived" from="Den" to="." method="arrive_at"]
 [connection signal="passage_view" from="Den" to="." method="frame_passage"]
@@ -44,4 +39,3 @@ player = NodePath("../Pip")
 [connection signal="passage_view" from="Windmill" to="." method="frame_passage"]
 [connection signal="excursion" from="Windmill" to="." method="set_excursion"]
 [connection signal="counter_visible" from="Windmill" to="Apples/HUD" method="set_visible"]
-[connection signal="counter_visible" from="Windmill" to="Bells/HUD" method="set_visible"]

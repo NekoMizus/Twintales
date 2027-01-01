@@ -2,6 +2,8 @@
 
 [ext_resource type="PackedScene" path="res://orchard/Orchard.glb" id="model"]
 [ext_resource type="Script" path="res://orchard/orchard.gd" id="orchard"]
+[ext_resource type="PackedScene" path="res://orchard/Bells.tscn" id="counter"]
+[ext_resource type="PackedScene" path="res://bell/Pickup.tscn" id="bell"]
 
 [sub_resource type="BoxShape3D" id="gate"]
 size = Vector3(3.6, 3, 1.1)
@@ -32,3 +34,12 @@ pixel_size = 0.007
 text = "MEADOW"
 modulate = Color(1,0.98,0.75,1)
 outline_modulate = Color(0.22,0.04,0.1,1)
+
+[node name="Bells" parent="." instance=ExtResource("counter")]
+
+[node name="Silver01" parent="Bells" instance=ExtResource("bell")]
+position = Vector3(-1, 1.5, 54)
+
+[node name="Gold01" parent="Bells" instance=ExtResource("bell")]
+position = Vector3(1, 1.5, 54)
+metal = 1
