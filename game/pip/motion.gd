@@ -128,6 +128,23 @@ func point(time: float, expression: bool) -> void:
 	if expression:
 		face.sample(&"kitsunebi", time)
 
+# The outstretched pose before the roll leaves room to kick and twist.
+# Apply offsets to a freshly sampled pose so every tail rig follows the hips.
+func struggle(dt: float, down: float, kick: float, hit: float) -> void:
+	var time := seconds if clip == &"dive" else 0.0
+	tick(&"dive", dt, clampf((0.4 - time) / dt, 0.0, 1.45), 0.0, 0.08)
+	face.sample(&"hurt", 0.12)
+	var hips := skeleton.find_bone("Pelvis")
+	var pose := skeleton.get_bone_global_pose(hips)
+	pose.origin.y -= down * (0.32 - 0.07 * absf(kick) - 0.11 * hit)
+	pose.basis = Basis(Vector3.BACK, down * (0.17 * kick - 0.2 * hit)) * pose.basis
+	skeleton.set_bone_global_pose(hips, pose)
+	if not is_zero_approx(kick):
+		var leg := skeleton.find_bone("Thigh.L" if kick > 0 else "Thigh.R")
+		var thigh := skeleton.get_bone_global_pose(leg)
+		thigh.basis = Basis(Vector3.RIGHT, down * 0.72 * absf(kick)) * thigh.basis
+		skeleton.set_bone_global_pose(leg, thigh)
+
 func _drag_tails() -> void:
 	# Only deflect the animated chains. The body has already applied the yaw.
 	for side in brushes:

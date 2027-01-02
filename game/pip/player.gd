@@ -31,6 +31,10 @@ const BANK_LIMIT := deg_to_rad(65.0)
 const BANK_RECOVERY := deg_to_rad(20.0)
 const KNOCKBACK_SPEED := 4.0
 const HIT_INVULNERABILITY := 1.25
+const HIT_RECOIL := 0.26
+const ESCAPE_PRESSES := 8
+const STRAIN_TIME := 0.14
+const COLLAPSE_TIME := 0.36
 # Time to coast to a stop from a full run, with no extra push from the stick.
 const CROUCH_STOP := 0.45
 # At rest a quarter turn takes one six-frame step.
@@ -157,6 +161,10 @@ var _dance_pending := false
 var _dance_turn := 0.0
 var _recoil := 0.0
 var _invulnerable_left := 0.0
+var pinned := false
+var escape_presses := 0
+var _down_time := 0.0
+var _straining := 0.0
 var _spotted := false
 var _coat_elapsed := 0.0
 var _black_left := 0.0
@@ -219,6 +227,8 @@ func reset_party() -> void:
 	hero = Hero.PIP
 
 func _stop_actions() -> void:
+	pinned = false
+	escape_presses = 0
 	_dance_pending = false
 	first_person = false
 	velocity = Vector3.ZERO
@@ -271,6 +281,9 @@ func reset_at(point: Vector3, yaw := 0.0, arrival := false) -> void:
 
 func _physics_process(dt: float) -> void:
 	_invulnerable_left = maxf(0.0, _invulnerable_left - dt)
+	if pinned:
+		_struggle(dt)
+		return
 	if (_dance_pending or motion.clip == &"talisman_dance") and _dance(dt):
 		return
 	# Bare Up looks around. Crouch + Up remains the coat command.
@@ -313,6 +326,51 @@ func _physics_process(dt: float) -> void:
 			puff.restart()
 		else:
 			puff.emitting = sliding
+
+func whistle_stop() -> bool:
+	if pinned or not read_input or health == 0 or _dance_pending or motion.clip == &"talisman_dance":
+		return false
+	_stop_actions()
+	for puff in _skid_dust:
+		puff.emitting = false
+	_bank = Vector3.ZERO
+	pinned = true
+	if motion.clip == &"dive":
+		motion.seek_clip(&"dive", 0.0)
+	_down_time = 0.0
+	_straining = 0.0
+	return true
+
+func break_free() -> void:
+	pinned = false
+	_recoil = 0.0
+	_invulnerable_left = HIT_INVULNERABILITY
+	motion.seek_clip(&"land" if is_on_floor() else &"fall", 0.0)
+
+func _struggle(dt: float) -> void:
+	_recoil = maxf(0.0, _recoil - dt)
+	_straining = maxf(0.0, _straining - dt)
+	if health > 0 and read_input:
+		var taps := int(Input.is_action_just_pressed("jump"))
+		taps += int(Input.is_action_just_pressed("attack") or Input.is_action_just_pressed("tail_whip"))
+		if taps:
+			escape_presses = mini(ESCAPE_PRESSES, escape_presses + taps)
+			_straining = STRAIN_TIME
+
+	# Cut flight and horizontal momentum immediately. Stay on the real floor
+	# even if Will catches Pip in midair. The dive pose never runs its attack.
+	if not is_on_floor():
+		velocity.y -= gravity * dt
+		move_and_slide()
+	if is_on_floor():
+		if _down_time < COLLAPSE_TIME and _down_time + dt >= COLLAPSE_TIME:
+			_touch_down(launch_speed)
+		_down_time += dt
+	var down := smoothstep(0.16, COLLAPSE_TIME, _down_time)
+	var kick := sin(PI * _straining / STRAIN_TIME)
+	motion.struggle(dt, down, kick if escape_presses % 2 else -kick, sin(PI * _recoil / HIT_RECOIL))
+	if down == 1.0 and escape_presses == ESCAPE_PRESSES and health > 0:
+		break_free()
 
 func celebrate_talisman() -> void:
 	# Award the paper immediately, but let Pip finish her jump or slide.
@@ -476,12 +534,13 @@ func take_damage(amount := 1, push_direction := Vector3.ZERO) -> void:
 		return
 	_trails.clear()
 	first_person = false
-	_recoil = 0.26
+	_recoil = HIT_RECOIL
 	_invulnerable_left = HIT_INVULNERABILITY
 	push_direction.y = 0.0
 	if push_direction.is_zero_approx():
 		push_direction = -model.basis.z
-	velocity = push_direction.normalized() * KNOCKBACK_SPEED
+	if not pinned:
+		velocity = push_direction.normalized() * KNOCKBACK_SPEED
 	_braking = false
 	health = maxi(0, health - amount)
 	health_changed.emit()

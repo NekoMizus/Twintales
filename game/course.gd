@@ -1,6 +1,7 @@
 extends Node3D
 
 signal restarted
+signal respawned
 
 ## Time to swing in front of Pip (L) or behind her (R). Zero snaps instantly.
 @export_range(0.0, 1.0, 0.01, "suffix:s") var recenter_duration := 0.18
@@ -32,6 +33,7 @@ var _terrain_pitch := 0.0
 var _boom := 0.0
 var _sweep := PhysicsShapeQueryParameters3D.new()
 var _combat := 0.0
+var _whistle_view := 0.0
 var _flip_zoom := 0.0
 var _flight_zoom := 0.0
 var _mats: Array[ShaderMaterial] = []
@@ -113,6 +115,7 @@ func _respawn() -> void:
 	if rat:
 		rat.reset()
 	_combat = 0.0
+	_whistle_view = 0.0
 	pip.reset_at(Vector3.ZERO)
 	pip.heal(pip.max_health)
 	$Health.reset()
@@ -128,6 +131,7 @@ func _respawn() -> void:
 	_flight_zoom = 0.0
 	_anchor = 0.0
 	pip.camera_yaw = 0.0
+	respawned.emit()
 
 func _physics_process(dt: float) -> void:
 	if Input.is_action_just_pressed("reset") or (_excursion and pip.is_defeated()):
@@ -266,7 +270,13 @@ func _follow(dt: float) -> void:
 		distance -= 1.15 * focus
 		combat *= 1.0 - focus
 	base = lerpf(base, maxf(base, 48.0), combat)
+	# Look over the officers on the camera side of a whistle stop.
+	_whistle_view = move_toward(_whistle_view, 1.0 if pip.pinned else 0.0, dt * 2.6)
+	base = lerpf(base, maxf(base, 50.0), _whistle_view)
+	if not distant:
+		distance += 1.55 * _whistle_view
 	var center := Vector3(pip.position.x, height + 0.90 - 0.28 * combat, pip.position.z)
+	center.y -= 0.29 * _whistle_view
 	_place_camera(center, distance, base, dt)
 
 func _look_ahead() -> float:

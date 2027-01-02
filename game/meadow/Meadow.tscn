@@ -1,5 +1,6 @@
 [gd_scene format=3]
 
+[ext_resource type="PackedScene" path="res://geese/Police.tscn" id="police"]
 [ext_resource type="PackedScene" path="res://talisman/Pickup.tscn" id="ofuda"]
 [ext_resource type="PackedScene" path="res://talisman/Talismans.tscn" id="talismans"]
 [ext_resource type="PackedScene" path="res://coin/Pickup.tscn" id="coin"]
@@ -70,6 +71,11 @@ metal = 1
 [node name="Wallet" parent="." node_paths=PackedStringArray("player") instance=ExtResource("wallet")]
 player = NodePath("../Pip")
 
+[node name="Police" parent="." node_paths=PackedStringArray("player") instance=ExtResource("police")]
+position = Vector3(9, 0, -10)
+player = NodePath("../Pip")
+
+[connection signal="respawned" from="." to="Police" method="reset"]
 [connection signal="restarted" from="." to="Talismans" method="reset"]
 [connection signal="arrived" from="Den" to="Talismans" method="arrive_at"]
 [connection signal="arrived" from="Windmill" to="Talismans" method="arrive_at"]
