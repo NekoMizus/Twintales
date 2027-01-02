@@ -36,6 +36,31 @@ func attack() -> void:
 	await step()
 	button(JOY_BUTTON_B, false)
 
+func bill_recovery() -> void:
+	level.restart()
+	var bill := squad.bills[0]
+	var other := squad.bills[1]
+	for bird in squad.bills:
+		bird.take_damage(1)
+	# Start counting at the actual end of the get-up animation.
+	for i in 90:
+		if bill.active():
+			break
+		await step()
+	check(bill.active() and other.active(), "Both Bills got back up")
+	await step(59)
+	check(bill.health == 1 and other.health == 1, "Both Bills stay hurt through the last tick before one second")
+	bill.take_damage(1)
+	await step()
+	check(bill.health == 0 and other.health == 2, "Only the surviving Bill heals one second after standing")
+	other.take_damage(1)
+	check(other.health == 1 and other.animation.current_animation == &"plop", "A late hit starts a fresh knockdown")
+	await step(80)
+	check(not bill.visible and bill.health == 0 and other.active() and other.health == 1,
+			"Recovery never revives a defeated Bill and restarts for the next knockdown")
+	other.take_damage(1)
+	check(other.health == 0, "A follow-up within the new window defeats Bill")
+
 func fight() -> void:
 	var will := squad.will
 	var bill := squad.bills[0]
@@ -227,6 +252,7 @@ func run() -> void:
 			and pip.health == pip.max_health and squad.state == Police.State.PATROL,
 			"Without mashing, repeated hits eventually respawn Pip")
 	await fight()
+	await bill_recovery()
 	level.free()
 	# Fixed FPS can run much faster than the audio thread.
 	for i in 8:
