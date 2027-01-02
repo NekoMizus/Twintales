@@ -17,6 +17,7 @@ signal respawned
 
 @onready var pitch := starting_pitch
 @onready var rat := get_node_or_null("Rat") as Node3D
+@onready var _police := get_node_or_null("Police")
 @onready var pip := $Pip
 @onready var camera: Camera3D = $Camera
 var yaw := 0.0
@@ -33,6 +34,7 @@ var _terrain_pitch := 0.0
 var _boom := 0.0
 var _sweep := PhysicsShapeQueryParameters3D.new()
 var _combat := 0.0
+var _goose_view := 0.0
 var _whistle_view := 0.0
 var _flip_zoom := 0.0
 var _flight_zoom := 0.0
@@ -115,6 +117,7 @@ func _respawn() -> void:
 	if rat:
 		rat.reset()
 	_combat = 0.0
+	_goose_view = 0.0
 	_whistle_view = 0.0
 	pip.reset_at(Vector3.ZERO)
 	pip.heal(pip.max_health)
@@ -270,14 +273,33 @@ func _follow(dt: float) -> void:
 		distance -= 1.15 * focus
 		combat *= 1.0 - focus
 	base = lerpf(base, maxf(base, 48.0), combat)
+	# Leave headroom for Will's tumble and see the seated Bills over Pip.
+	var framing := _goose_framing()
+	_goose_view = move_toward(_goose_view, framing, dt * (2.8 if framing > _goose_view else 1.35))
+	var geese := smoothstep(0.0, 1.0, _goose_view)
+	base = lerpf(base, maxf(base, 37.0), geese)
 	# Look over the officers on the camera side of a whistle stop.
 	_whistle_view = move_toward(_whistle_view, 1.0 if pip.pinned else 0.0, dt * 2.6)
 	base = lerpf(base, maxf(base, 50.0), _whistle_view)
 	if not distant:
-		distance += 1.55 * _whistle_view
+		distance += maxf(1.55 * _whistle_view, 1.85 * geese)
 	var center := Vector3(pip.position.x, height + 0.90 - 0.28 * combat, pip.position.z)
-	center.y -= 0.29 * _whistle_view
+	center.y += lerpf(0.51 * geese, -0.29, _whistle_view)
 	_place_camera(center, distance, base, dt)
+
+func _goose_framing() -> float:
+	if not _police:
+		return 0.0
+	if _police.will.reacting and pip.global_position.distance_squared_to(_police.will.global_position) < 9.0:
+		return 1.0
+	# A side view already shows Bill's feet. Lift only for an overlap with Pip.
+	var amount := 0.0
+	for bill in _police.bills:
+		if bill.reacting:
+			var offset: Vector3 = (bill.global_position - pip.global_position).rotated(Vector3.UP, -yaw)
+			var overlap := 1.0 - smoothstep(0.3, 1.0, absf(offset.x))
+			amount = maxf(amount, overlap * (1.0 - smoothstep(1.5, 2.6, offset.length())))
+	return amount
 
 func _look_ahead() -> float:
 	# Do not chase the floor under a normal jump, a flying arc or an overpass.

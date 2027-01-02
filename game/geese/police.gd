@@ -52,7 +52,7 @@ func _spots_player() -> bool:
 		return false
 	var extra := 2.0 if state in [State.CHASE, State.ALERT] else 0.0
 	for bird in _officers:
-		if bird.stunned <= 0.0 and bird.sees(player.global_position, bird.detection_radius + extra):
+		if bird.active() and bird.sees(player.global_position, bird.detection_radius + extra):
 			return true
 	return false
 
@@ -60,7 +60,7 @@ func _enter(next: State) -> void:
 	state = next
 	_time = 0.0
 	for bird in _officers:
-		bird.cue.visible = state == State.ALERT
+		bird.cue.visible = state == State.ALERT and bird.active()
 	$Escape.visible = state == State.WHISTLE
 	$Will/Waves.visible = state == State.WHISTLE
 	if state == State.WHISTLE:
@@ -77,15 +77,22 @@ func _enter(next: State) -> void:
 		_meter.value = 0
 
 func _physics_process(dt: float) -> void:
+	for bird in _officers:
+		bird.velocity = Vector3.ZERO
+		bird.advance_reaction(dt, player)
 	_grace = maxf(0.0, _grace - dt)
 	if state == State.WHISTLE:
+		# A fireball already in flight can catch Will mid-whistle.
+		if will.health == 0 and player.pinned:
+			player.break_free()
 		if not player.pinned:
+			$Will/Whistle.stop()
 			_grace = GRACE
 			_enter(State.RETURN)
 	elif _spots_player():
 		if state == State.PATROL or state == State.RETURN:
 			_enter(State.ALERT)
-		if will.stunned <= 0.0 and will.sees(player.global_position, whistle_radius) and player.whistle_stop():
+		if will.active() and will.sees(player.global_position, whistle_radius) and player.whistle_stop():
 			_enter(State.WHISTLE)
 		elif state == State.ALERT and _time >= ALERT_TIME:
 			_enter(State.CHASE)
@@ -98,14 +105,14 @@ func _physics_process(dt: float) -> void:
 			$Will/Whistle.play()
 			$Will/Waves.restart()
 	_time += dt
-	for bird in _officers:
-		bird.velocity = Vector3.ZERO
-	if not will.flinch(dt):
+	if will.active():
 		_lead(dt)
+	elif state == State.RETURN:
+		# Only Will walks the route. The Bills go home in either state.
+		_enter(State.PATROL)
 	for i in bills.size():
 		var bill := bills[i]
-		if bill.flinch(dt):
-			bill.swing_time = 0.0
+		if not bill.active():
 			continue
 		match state:
 			State.PATROL, State.RETURN:

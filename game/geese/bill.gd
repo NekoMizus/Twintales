@@ -9,10 +9,14 @@ var swing_time := 0.0
 
 func reset() -> void:
 	super()
+	health = 2
 	swing_time = 0.0
-	$Bonk.stop()
 	$Stars.hide()
 	play(&"sit", 0.0)
+
+func _react() -> void:
+	swing_time = 0.0
+	animation.play(&"plop" if health > 0 else &"knockout", 0.05)
 
 func rest(dt: float) -> void:
 	swing_time = 0.0

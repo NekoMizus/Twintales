@@ -1,0 +1,60 @@
+id: "0055"
+started_at: "2027-01-02T08:09:49.967Z"
+prompt: "Can you make the geese attackable? Bills should plop on their ass and get back up taking two hits to defeat, whereas Wills should flop around in the air with their body facing upward and dying on the first hit. The animations should be cartoony and exaggerated. Make the animations in blender first then port to godot. Also make Bills waddles stumpier."
+client: "Codex 0.180.0"
+provider: "openai"
+agents:
+  primary:
+    model: "gpt-6.3-astra"
+    reasoning_effort: "xhigh"
+  reviewer:
+    role: "Independent privacy review"
+    model: null
+    reasoning_effort: null
+    status: "skipped"
+    finding: null
+references:
+  skills_used:
+    - "python"
+    - "record-history"
+  hooks_observed:
+    - "post-commit"
+  instruction_files_consulted:
+    - "AGENTS.md"
+    - "agents/08-motion.md"
+    - "agents/09-collision.md"
+    - "agents/10-export.md"
+    - "agents/11-review.md"
+    - "agents/MODELS.md"
+  mcp: []
+usage:
+  source: "Codex token_count events, cumulative totals minus prior turns"
+  scope: "Current turn through as_of, including repeated context. Cached input and reasoning output are subsets of input and output respectively. Later calls and the final response are excluded."
+  primary:
+    as_of: "2027-01-02T08:23:52.973Z"
+    input_tokens: 7642020
+    cached_input_tokens: 7496865
+    cache_write_input_tokens: 0
+    output_tokens: 30840
+    reasoning_output_tokens: 10613
+    total_tokens: 7672860
+  reviewer:
+    as_of: null
+    input_tokens: null
+    cached_input_tokens: null
+    cache_write_input_tokens: null
+    output_tokens: null
+    reasoning_output_tokens: null
+    total_tokens: null
+  combined:
+    input_tokens: 7642020
+    cached_input_tokens: 7496865
+    cache_write_input_tokens: 0
+    output_tokens: 30840
+    reasoning_output_tokens: 10613
+    total_tokens: 7672860
+changes:
+  created:
+    - "history/0055.yaml"
+  committed: false
+  pushed: false

@@ -31,6 +31,80 @@ func button(code: JoyButton, pressed: bool) -> void:
 	Input.parse_input_event(event)
 	Input.flush_buffered_events()
 
+func attack() -> void:
+	button(JOY_BUTTON_B, true)
+	await step()
+	button(JOY_BUTTON_B, false)
+
+func fight() -> void:
+	var will := squad.will
+	var bill := squad.bills[0]
+	var other := squad.bills[1]
+	level.restart()
+	pip.reset_at(will.home.origin + Vector3.BACK * 4.6)
+	Input.action_press("forward")
+	await step(22)
+	await attack()
+	await step(15)
+	Input.action_release("forward")
+	check(not pip.pinned and will.health == 0 and will.collision_layer == 0
+			and will.animation.current_animation == &"flop", "A running whip beats the whistle in one hit")
+	await step(32)
+	var rig: Skeleton3D = will.get_node("Model/WillsRig/Skeleton3D")
+	var body := rig.find_bone("Body")
+	var pose := rig.get_bone_global_pose(body)
+	var facing := pose.basis * rig.get_bone_global_rest(body).basis.inverse()
+	check(pose.origin.y > 1.8 and facing.z.y > 0.85 and level.camera.is_position_in_frustum(
+			rig.to_global(pose.origin)), "Will flops belly-up in view above the meadow")
+	await step(65)
+	check(not will.visible and not pip.pinned and squad.state == Police.State.CHASE,
+			"Bills keep chasing after Will disappears")
+
+	level.restart()
+	pip.reset_at(will.home.origin + Vector3.BACK * 2.9, PI)
+	await step(12)
+	await attack()
+	await step(20)
+	check(not pip.pinned and will.health == 1, "An attack facing away still gets its contact window")
+	await step(20)
+	check(pip.pinned, "Will catches Pip on a miss")
+	will.take_damage(1)
+	await step(2)
+	check(not pip.pinned and not squad.get_node("Escape").visible and not will.get_node("Waves").visible
+			and not will.get_node("Whistle").playing, "Defeating Will frees Pip mid-whistle")
+
+	# Leave one Bill on duty to check his swing, fall and recovery in isolation.
+	level.restart()
+	will.take_damage(1)
+	bill.take_damage(0)
+	bill.take_damage(2)
+	check(bill.health == 1 and other.health == 2, "Heavy hits count once, independently for each Bill")
+	bill.take_damage(1)
+	await step(96)
+	check(not bill.visible and not will.visible, "A second hit can finish a fallen Bill")
+	pip.reset_at(other.home.origin + Vector3.RIGHT * 1.1, PI / 2)
+	await step(13)
+	await attack()
+	await step(9)
+	check(other.swing_time > 0.0, "Bill starts a swing before tail contact")
+	await step(36)
+	check(other.health == 1 and other.swing_time == 0.0 and other.animation.current_animation == &"plop"
+			and pip.health == pip.max_health, "One whip cancels the baton and puts Bill on his rump")
+	await step(45)
+	check(other.active() and other.health == 1 and other.animation.current_animation == &"charge",
+			"Bill gets back up, still hurt")
+	await attack()
+	await step(23)
+	check(other.health == 0 and other.collision_layer == 0 and other.animation.current_animation == &"knockout",
+			"The second whip defeats Bill")
+	await step(75)
+	check(not other.visible and squad.state == Police.State.PATROL and pip.health == pip.max_health,
+			"Defeated officers stay out of combat")
+	level.restart()
+	for bird in [will, bill, other]:
+		check(bird.visible and bird.active() and bird.collision_layer == 8 and bird.global_position == bird.home.origin
+				and bird.health == (1 if bird == will else 2), "Restart restores " + bird.name)
+
 func run() -> void:
 	Pads.bind_buttons({6: Pads.N64})
 	level = MEADOW.instantiate()
@@ -152,6 +226,7 @@ func run() -> void:
 	check(not pip.pinned and not prompt.visible and pip.position.length() < 0.01
 			and pip.health == pip.max_health and squad.state == Police.State.PATROL,
 			"Without mashing, repeated hits eventually respawn Pip")
+	await fight()
 	level.free()
 	# Fixed FPS can run much faster than the audio thread.
 	for i in 8:

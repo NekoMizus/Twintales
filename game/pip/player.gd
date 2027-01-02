@@ -330,13 +330,20 @@ func _physics_process(dt: float) -> void:
 func whistle_stop() -> bool:
 	if pinned or not read_input or health == 0 or _dance_pending or motion.clip == &"talisman_dance":
 		return false
+	# Will's whistle outranges melee. Let a committed attack connect before
+	# he can catch Pip on a miss or during recovery.
+	if motion.clip in motion.MOVING_ATTACKS or motion.clip in [&"tail_whip", &"tail_sweep"]:
+		if motion.seconds <= WHIP_HIT_END:
+			return false
+	if motion.clip == &"air_kick" and motion.seconds <= KICK_HIT_END:
+		return false
+	if motion.clip in [&"dive", &"ground_pound"] or (motion.clip == &"roll" and motion.seconds < ROLL_PLANT):
+		return false
 	_stop_actions()
 	for puff in _skid_dust:
 		puff.emitting = false
 	_bank = Vector3.ZERO
 	pinned = true
-	if motion.clip == &"dive":
-		motion.seek_clip(&"dive", 0.0)
 	_down_time = 0.0
 	_straining = 0.0
 	return true
