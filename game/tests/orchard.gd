@@ -86,6 +86,7 @@ func run() -> void:
 	Input.action_release("back")
 	await step(110)
 	check(mill.room == null and mill.state == mill.State.CLOSED, "Approach and retreat")
+	await check_doorway_jump()
 	var apple = level.get_node("Apples/Trail/Apple01")
 	pip.reset_at(apple.position)
 	await step(6)
@@ -132,6 +133,34 @@ func run() -> void:
 			apples.get_node("HUD").visible and apples.collected == 0, "Full restart")
 	print("Orchard failures ", failures)
 	quit(1 if failures else 0)
+
+func check_doorway_jump() -> void:
+	# Jump just off center so Pip slips between the closed gate and the tower.
+	await place(Vector3(.24, 1.96, .08))
+	check(pip.is_on_floor() and pip.read_input, "Stand on the closed door")
+	Input.action_press("forward")
+	await tap("jump")
+	await step(58)
+	Input.action_release("forward")
+	check(not pip.is_on_floor() and pip.read_input, "Fall inside without traveling")
+	for i in 30:
+		if not pip.read_input:
+			break
+		await process_frame
+	var p: Vector3 = mill.to_local(pip.global_position)
+	check(not pip.read_input and pip.is_on_floor() and absf(p.y) < .01
+			and p.z > mill.threshold.position.z and p.z < 0., "Start travel on the floor short of the threshold")
+	await step(30)
+	check(mill.room != null and mill.state == mill.State.CLOSED and pip.read_input,
+			"Landing inside enters the Orchard through the closed door")
+	if mill.room:
+		check(pip.global_position.distance_to(mill.room.get_node("Arrival").global_position) < .01,
+				"Use the normal Orchard arrival")
+		Input.action_press("back")
+		await step(174)
+		Input.action_release("back")
+		check(not mill.room and pip.global_position.distance_to(mill.get_node("Outside").global_position)
+				< .01, "Return outside after the doorway jump")
 
 func check_paths() -> void:
 	var circuit := [Vector2(0, 38), Vector2(-19, 35), Vector2(-38, 25), Vector2(-57, 12),

@@ -1,0 +1,53 @@
+id: "0049"
+started_at: "2027-01-02T06:31:41.872Z"
+prompt: "So I found a bug in the windmill where you can land on top of the doorway or something like that and if you jump and move forward, you can get stuck inside the building without entering the level or having the door open so you can leave. The clipping is not my issue, I actually like that and it feels authentic for the era we are going for. So let's keep the bug but add a waypoint to the inside when you are inside the building and land on the ground, it should take you to the level."
+client: "Codex 0.180.0"
+provider: "openai"
+agents:
+  primary:
+    model: "gpt-6.3-astra"
+    reasoning_effort: "high"
+  reviewer:
+    role: "Independent privacy review"
+    model: null
+    reasoning_effort: null
+    status: "skipped"
+    finding: null
+references:
+  skills_used:
+    - "record-history"
+  hooks_observed: []
+  instruction_files_consulted:
+    - "AGENTS.md"
+  mcp: []
+usage:
+  source: "Codex token_count events, cumulative totals minus prior turns"
+  scope: "Current turn through as_of, including repeated context. Cached input and reasoning output are subsets of input and output respectively. Later calls and the final response are excluded."
+  primary:
+    as_of: "2027-01-02T06:33:46.488Z"
+    input_tokens: 654103
+    cached_input_tokens: 617929
+    cache_write_input_tokens: 0
+    output_tokens: 4010
+    reasoning_output_tokens: 601
+    total_tokens: 658113
+  reviewer:
+    as_of: null
+    input_tokens: null
+    cached_input_tokens: null
+    cache_write_input_tokens: null
+    output_tokens: null
+    reasoning_output_tokens: null
+    total_tokens: null
+  combined:
+    input_tokens: 654103
+    cached_input_tokens: 617929
+    cache_write_input_tokens: 0
+    output_tokens: 4010
+    reasoning_output_tokens: 601
+    total_tokens: 658113
+changes:
+  created:
+    - "history/0049.yaml"
+  committed: false
+  pushed: false

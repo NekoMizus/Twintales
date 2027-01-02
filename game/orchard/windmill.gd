@@ -6,6 +6,7 @@ signal counter_visible(enabled: bool)
 var _taken: Dictionary[NodePath, bool]
 
 @onready var plaque: Node3D = $Model/Plaque
+@onready var interior: Area3D = $Interior
 @onready var prompt: Label = $Curtain/Read
 @onready var panel: Control = $Curtain/Panel
 
@@ -38,6 +39,10 @@ func _inspect() -> bool:
 
 func _physics_process(dt: float) -> void:
 	super(dt)
+	# A jump over the closed gate can land short of the normal threshold.
+	if player and not room and not _transition and not gate.disabled \
+			and player.is_on_floor() and interior.overlaps_body(player):
+		_travel()
 	var ready_to_read := _can_read()
 	if not ready_to_read:
 		panel.hide()

@@ -21,6 +21,9 @@ radius = 1.27
 [sub_resource type="BoxShape3D" id="gate"]
 size = Vector3(1.64, 1.93, 0.15)
 
+[sub_resource type="BoxShape3D" id="interior"]
+size = Vector3(1.44, 0.3, 1.86)
+
 [sub_resource type="BoxShape3D" id="plaque"]
 size = Vector3(1.23, 1.42, 0.37)
 
@@ -91,6 +94,15 @@ enabled = false
 
 [node name="Threshold" type="Marker3D" parent="."]
 position = Vector3(0,0,-0.81)
+
+[node name="Interior" type="Area3D" parent="."]
+collision_layer = 0
+collision_mask = 2
+monitorable = false
+
+[node name="Floor" type="CollisionShape3D" parent="Interior"]
+position = Vector3(0,0,-0.93)
+shape = SubResource("interior")
 
 [node name="Outside" type="Marker3D" parent="."]
 position = Vector3(0,0,5.8)
